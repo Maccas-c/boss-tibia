@@ -606,3 +606,65 @@ canvas:focus-visible { outline-offset: -3px; }
 .boss-hit:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
 .boss > :not(.boss-hit) { position: relative; z-index: 1; pointer-events: none; }
 .boss > .boss-actions { pointer-events: auto; }
+
+/* ---------- logowanie (tryb z serwerem) ---------- */
+.gate {
+  position: fixed; inset: 0; z-index: 200;
+  display: grid; place-items: center; padding: 20px;
+  background:
+    radial-gradient(900px 500px at 50% -10%, rgba(245, 184, 61, .12), transparent 60%),
+    radial-gradient(700px 400px at 100% 100%, rgba(88, 101, 242, .14), transparent 60%),
+    var(--bg);
+}
+.gate-card {
+  width: min(420px, 100%);
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: 32px 28px 24px;
+  border-radius: 20px;
+  border: 1px solid var(--border-strong);
+  background: rgba(17, 25, 35, .85);
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .9);
+  text-align: center;
+}
+.gate-card h1 { margin: 4px 0 0; font-size: 22px; letter-spacing: -.02em; }
+.gate-card p { margin: 0; color: #c3ccd7; }
+.gate-card small { color: var(--muted); font-size: 12px; }
+.gate-err { padding: 10px 12px; border-radius: var(--r-sm); background: rgba(248, 113, 113, .12); color: #fecaca !important; font-size: 13px; }
+.logo-lg { width: 56px; height: 56px; border-radius: 16px; }
+.logo-lg .i { width: 30px; height: 30px; }
+.btn-lg { height: 46px; padding: 0 22px; font-size: 15px; border-radius: var(--r); width: 100%; }
+.btn-lg .i { width: 20px; height: 20px; }
+
+.account { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--r); background: var(--bg-2); border: 1px solid var(--border); }
+.account img { width: 40px; height: 40px; border-radius: 50%; background: var(--surface-3); flex: none; }
+.account img[src=""], .account img:not([src]) { display: none; }
+.account div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.account small { color: var(--muted); font-size: 12px; }
+.app.online .local-only, .modal.online .local-only { display: none; }
+.avatar { width: 24px; height: 24px; border-radius: 50%; }
+.sync { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); flex: none; }
+.sync.off { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+/* ---------- wskazówki trasy ---------- */
+.steps { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.steps button {
+  width: 100%;
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 7px 10px 7px 6px;
+  border-radius: 10px; border: 1px solid transparent;
+  background: rgba(148, 163, 184, .06);
+  text-align: left; font-size: 13px; color: #c3ccd7;
+  transition: background .15s, border-color .15s;
+}
+.steps button:hover { background: rgba(148, 163, 184, .13); border-color: var(--border-strong); color: var(--text); }
+.steps .fl {
+  min-width: 30px; height: 22px; padding: 0 6px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 99px; background: var(--pink); color: #2a0622;
+  font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.steps .end .fl { background: var(--amber); color: #1a1209; }
+.steps .gap .fl { background: var(--surface-3); color: var(--text); }
+.steps b { color: var(--text); font-weight: 600; }
+.route-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+.route-meta b { color: var(--text); }

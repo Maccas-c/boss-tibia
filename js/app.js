@@ -4,7 +4,6 @@
 const COOLDOWN = 3 * 60 * 60 * 1000;
 const X0 = 31744, Y0 = 30976, MAP_W = 2560, MAP_H = 2048;
 const FLOOR_MIN = 3, FLOOR_MAX = 15;
-const CUSTOM_START = STARTS.length;
 const ZOOM_MIN = 0.15, ZOOM_MAX = 10;
 const COLORS = { todo: '#f5b83d', done: '#34d399', sel: '#38bdf8', path: '#ff4fd8', plan: '#a78bfa', start: '#a78bfa', ink: '#05080c' };
 const FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -39,7 +38,9 @@ function toast(text, kind = 'ok') {
 }
 
 /* ---------- stan (klucze localStorage zgodne z poprzednią wersją) ---------- */
-const checks = store.get('checks', {});
+/* Z serwerem (CONFIG.api) sprawdzenia przychodzą z API, lokalna kopia jest pomijana. */
+const API = (typeof CONFIG !== 'undefined' && CONFIG.api || '').replace(/\/+$/, '');
+const checks = API ? {} : store.get('checks', {});
 const notes = store.get('notes', {});
 const custom = store.get('custom', {});
 let cfg = store.get('cfg', { nick: '', hook: '' });
@@ -57,11 +58,23 @@ const isDone = (b, now = Date.now()) => { const s = checks[b.id]; return !!s && 
 const leftMs = (b, now = Date.now()) => COOLDOWN - (now - checks[b.id].t);
 const shownBySpecial = b => ui.special || !b.sp;
 
-function startPt() {
+/* Start trasy: 'auto' (najbliższe miasto), 'custom' (punkt kliknięty na mapie) albo nazwa miasta.
+   Poprzednia wersja trzymała indeks w 'startIdx' (11 = własny punkt). */
+if (localStorage.getItem('start') === null && localStorage.getItem('startIdx') !== null) {
   const i = store.get('startIdx', 0);
-  if (i >= CUSTOM_START) return store.get('cstart', null);
-  const s = STARTS[i] || STARTS[0];
-  return { x: s[1], y: s[2], z: s[3], name: s[0] };
+  store.set('start', i === 11 ? 'custom' : STARTS[i]?.[0] ?? 'auto');
+}
+const startChoice = () => store.get('start', 'auto');
+const cityStart = name => { const s = STARTS.find(c => c[0] === name); return s ? { x: s[1], y: s[2], z: s[3], name: s[0] } : null; };
+function startPt() {
+  const c = startChoice();
+  if (c === 'auto') return null;
+  if (c === 'custom') return store.get('cstart', null);
+  return cityStart(c);
+}
+function nearestCity(p) {
+  const s = STARTS.map(c => ({ c, d: Math.hypot(c[1] - p.x, c[2] - p.y) + 40 * Math.abs(c[3] - p.z) })).sort((a, b) => a.d - b.d)[0].c;
+  return cityStart(s[0]);
 }
 
 /* ---------- widok mapy ---------- */
@@ -174,6 +187,18 @@ function draw() {
         badge(sx(X0 + q[0] + .5), sy(Y0 + q[1] + .5), 10, o.z > V.z ? '↓' : '↑', '#fff', '#2a0622');
       }
     });
+  }
+
+  // częściowa trasa: przerywana linia od końca drogi do bossa
+  if (V.path?.partial && V.path.goal) {
+    const last = V.path.segs[V.path.segs.length - 1], e = last.pts[last.pts.length - 1];
+    if (last.z === V.z) {
+      ctx.save();
+      ctx.setLineDash([2, 6]); ctx.lineCap = 'round'; ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,79,216,.75)';
+      ctx.beginPath(); ctx.moveTo(sx(X0 + e[0] + .5), sy(Y0 + e[1] + .5)); ctx.lineTo(sx(V.path.goal.x), sy(V.path.goal.y)); ctx.stroke();
+      ctx.restore();
+      badge(sx(X0 + e[0] + .5), sy(Y0 + e[1] + .5), 10, '?', '#fff', '#2a0622');
+    }
   }
 
   // punkt startu
@@ -378,7 +403,10 @@ cv.addEventListener('keydown', e => {
 
 $('#zi').onclick = () => zoomAt(cw / 2, ch / 2, 1.4);
 $('#zo').onclick = () => zoomAt(cw / 2, ch / 2, 1 / 1.4);
-$('#home').onclick = () => { const s = startPt(); s ? fly(s.x, s.y, s.z, 1.2) : toast('Najpierw wybierz punkt startu', 'err'); };
+$('#home').onclick = () => {
+  const s = V.path?.start || startPt();
+  s ? fly(s.x, s.y, s.z, 1.2) : toast('Start „najbliższe miasto” wybiera się przy trasie do bossa');
+};
 $('#floors').onclick = e => { const b = e.target.closest('[data-z]'); if (b) setFloor(+b.dataset.z); };
 
 /* ---------- wybór bossa i karta szczegółów ---------- */
@@ -393,7 +421,7 @@ function select(bid, { go = true, scroll = go, auto = true } = {}) {
   if (go && p.length) fly(p[0][0], p[0][1], p[0][2]);
   else requestDraw();
   if (scroll) document.querySelector(`.boss[data-id="${CSS.escape(bid)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  if (auto && ui.auto && startPt() && p.length) guide(bid);
+  if (auto && ui.auto && p.length) guide(bid);
 }
 
 function deselect() {
@@ -440,21 +468,17 @@ function bossCard(b) {
     ? `<div class="chips">${p.map((q, i) => `<button class="pchip t${q[3]}" data-act="fly" data-i="${i}" title="Pokaż na mapie"><span class="fl">${floorLabel(q[2])}</span>${TYPE[q[3]]}</button>`).join('')}</div>`
     : '<p class="card-text">Brak współrzędnych. Ustaw pin ręcznie przyciskiem „Ustaw pozycję”.</p>';
 
-  let route = '';
   const ri = V.routeInfo;
-  if (ri && ri.boss === b.id) {
-    route = `<div class="card-sec"><h4>Trasa</h4><p class="card-text ${ri.kind === 'warn' ? 'warn' : ''}">${ri.html}</p>
-      ${ri.legs ? `<div class="chips" style="margin-top:8px">${ri.legs.map((l, i) => `<button class="pchip leg" data-act="leg" data-i="${i}"><span class="fl">${floorLabel(l.z)}</span>${i + 1}. odcinek · ${l.n} kr.</button>`).join('')}</div>
-      <p class="card-note">Trasa nie uwzględnia wymagań (lina, łopata, questy, zamknięte drzwi). Traktuj ją jako podpowiedź.</p>` : ''}</div>`;
-  }
+  const route = ri && ri.boss === b.id ? routeSection(ri, p) : '';
 
   const note = notes[b.id] ? `<div class="card-sec"><h4>Notatka</h4><p class="card-text" style="white-space:pre-wrap">${esc(notes[b.id])}</p></div>` : '';
 
   return `<div class="card-head">${ring(b, now)}
       <div class="card-title"><h3>${esc(b.n)}${b.sp ? '<span class="tag">w nawiasie</span>' : ''}</h3><p>${esc(b.c)} · ${statusText(b, now)}</p></div>
       <button class="btn btn-ghost btn-icon btn-sm" data-act="close" aria-label="Zamknij">${icon('x')}</button></div>
+    ${route}
     <div class="card-sec"><h4>Pozycje na mapie</h4>${chips}</div>
-    ${route}${note}
+    ${note}
     <div class="card-actions">
       <button class="btn btn-sm btn-primary" data-act="check">${icon('check')}Sprawdzone</button>
       ${checks[b.id] ? `<button class="btn btn-sm" data-act="undo">${icon('undo')}Cofnij</button>` : ''}
@@ -465,6 +489,49 @@ function bossCard(b) {
       <button class="btn btn-sm btn-ghost" data-act="note">${icon('note')}Notatka</button>
       <a class="btn btn-sm btn-ghost" href="${wiki(b.n)}" target="_blank" rel="noopener">${icon('external')}Wiki</a>
     </div>`;
+}
+
+const COMPASS = ['na wschód', 'na północny wschód', 'na północ', 'na północny zachód', 'na zachód', 'na południowy zachód', 'na południe', 'na południowy wschód'];
+const compass = (dx, dy) => Math.hypot(dx, dy) < 4 ? 'w okolicy' : COMPASS[(Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)) + 8) % 8];
+const plural = (n, one, few, many) => n === 1 ? one : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? few : many;
+const tiles = n => `<b>${n}</b> ${plural(n, 'kratka', 'kratki', 'kratek')}`;
+const floors = n => n === 1 ? 'piętro' : `${n} ${plural(n, 'piętro', 'piętra', 'pięter')}`;
+
+/** Wskazówki słowne: odcinki na jednym piętrze + zmiany pięter (krótkie przejścia przez piętro łączone w jedno). */
+function directions(r) {
+  const S = r.segs, items = [];
+  for (let i = 0; i < S.length;) {
+    const sg = S[i], a = sg.pts[0], e = sg.pts[sg.pts.length - 1];
+    const far = Math.hypot(e[0] - a[0], e[1] - a[1]) >= 6;
+    const walkText = sg.n < 3 ? (i === 0 ? 'Na starcie' : 'Od razu')
+      : far ? `Idź ok. ${tiles(sg.n)} ${compass(e[0] - a[0], e[1] - a[1])}` : `Przejdź kilka kratek`;
+    let j = i + 1;
+    const dir = j < S.length ? Math.sign(S[j].z - sg.z) : 0;
+    while (j < S.length - 1 && S[j].n < 3 && Math.sign(S[j + 1].z - S[j].z) === dir) j++;
+    let change = '';
+    if (j < S.length) {
+      const dz = S[j].z - sg.z;
+      change = dz > 0 ? `zejdź ${floors(dz)} w dół na <b>${floorLabel(S[j].z)}</b>` : `wejdź ${floors(-dz)} w górę na <b>${floorLabel(S[j].z)}</b>`;
+    }
+    items.push({ i, z: sg.z, text: change ? `${walkText}, potem ${change}.` : `${walkText}.` });
+    i = j;
+  }
+  return items;
+}
+
+function routeSection(ri, pinsOfBoss) {
+  if (ri.html) return `<div class="card-sec"><h4>Trasa</h4><p class="card-text ${ri.kind === 'warn' ? 'warn' : ''}">${ri.html}</p></div>`;
+  const r = ri.r, goal = pinsOfBoss[0], changes = r.segs.length - 1;
+  const steps = directions(r).map(s => `<li><button data-act="leg" data-i="${s.i}"><span class="fl">${floorLabel(s.z)}</span><span>${s.text}</span></button></li>`).join('');
+  const end = r.partial
+    ? `<li class="gap"><button data-act="fly" data-i="0"><span class="fl">?</span><span>${r.left > 100
+      ? `Dalej mapa nie zna drogi: boss jest jeszcze ok. ${tiles(r.left)} stąd${r.lastZ !== goal[2] ? `, na piętrze <b>${floorLabel(goal[2])}</b>` : ''}. Zwykle trzeba tam dopłynąć statkiem, wjechać windą albo wejść teleportem (czasem po queście).`
+      : `Dalej mapa nie zna przejścia: zostaje ok. ${tiles(r.left)}${r.lastZ !== goal[2] ? ` i ${goal[2] > r.lastZ ? 'zejście' : 'wejście'} na <b>${floorLabel(goal[2])}</b>` : ''}. Szukaj w pobliżu dziury, liny, drabiny albo teleportu.`}</span></button></li>`
+    : `<li class="end"><button data-act="fly" data-i="0"><span class="fl">${floorLabel(goal[2])}</span><span><b>Jesteś przy bossie</b> (${TYPE[goal[3]]}).</span></button></li>`;
+  return `<div class="card-sec"><h4>Jak dojść</h4>
+    <div class="route-meta"><span>Start: <b>${esc(ri.from)}</b></span><span>ok. ${tiles(r.steps)}</span><span>${changes ? `${changes} ${plural(changes, 'zmiana piętra', 'zmiany pięter', 'zmian pięter')}` : 'bez zmiany piętra'}</span>${r.partial ? '<span style="color:#fcd34d">trasa częściowa</span>' : ''}</div>
+    <ol class="steps">${steps}${end}</ol>
+    <p class="card-note">Kliknij krok, żeby zobaczyć go na mapie. Trasa nie zna wymagań (lina, łopata, quest, zamknięte drzwi), więc traktuj ją jako podpowiedź.</p></div>`;
 }
 
 function planCard() {
@@ -534,21 +601,52 @@ function setBusy(text) {
   if (text) $('#busyText').textContent = text;
 }
 
+let routesPromise = null;
+const loadRoutes = () => routesPromise ||= fetch('map/routes.json').then(r => (r.ok ? r.json() : {})).catch(() => ({}));
+
+function decodeRoute(pre) {
+  const segs = pre.g.map(([z, n, ...xy]) => {
+    const pts = [];
+    for (let i = 0; i < xy.length; i += 2) pts.push([xy[i], xy[i + 1]]);
+    return { z, n, pts };
+  });
+  return { segs, steps: pre.s, partial: !!pre.p, left: pre.l, lastZ: segs[segs.length - 1].z };
+}
+
+function showRoute(bid, r, from, goal) {
+  setBusy(null);
+  const first = r.segs[0].pts[0];
+  V.path = { segs: r.segs, start: { x: X0 + first[0], y: Y0 + first[1], z: r.segs[0].z }, boss: bid, partial: r.partial, goal };
+  V.routeInfo = { boss: bid, from, r };
+  renderCard();
+  fit(r.segs[0]);
+}
+
 async function guide(bid, fromId = null) {
   const tok = ++guideToken, b = byId[bid], p = pins(b)[0];
   if (!p) { toast('Ten boss nie ma pozycji na mapie', 'err'); return; }
-  let st;
-  if (fromId) { const q = pins(byId[fromId])[0]; st = q && { x: q[0], y: q[1], z: q[2], name: byId[fromId].n }; }
-  else st = startPt();
+  const goal = { x: p[0], y: p[1], z: p[2] };
   const info = (html, extra = {}) => { V.routeInfo = { boss: bid, html, ...extra }; renderCard(); };
 
+  // 1) trasa policzona z góry (map/routes.json): z miasta do domyślnej pozycji bossa
+  if (!fromId && !custom[bid] && startChoice() !== 'custom') {
+    const all = (await loadRoutes())[b.n];
+    if (tok !== guideToken) return;
+    const city = startChoice() === 'auto' ? all?.auto : startChoice();
+    if (all?.[city]) { showRoute(bid, decodeRoute(all[city]), city, goal); return; }
+  }
+
+  // 2) liczenie na żywo w workerze
+  let st;
+  if (fromId) { const q = pins(byId[fromId])[0]; st = q && { x: q[0], y: q[1], z: q[2], name: byId[fromId].n }; }
+  else st = startPt() || (startChoice() === 'auto' ? nearestCity(goal) : null);
   if (!st) { info('Najpierw wybierz punkt startu (u góry) albo kliknij start na mapie.', { kind: 'warn' }); return; }
   if (p[2] < FLOOR_MIN || st.z < FLOOR_MIN) { info('Ta trasa wychodzi poza obsługiwane piętra.', { kind: 'warn' }); return; }
 
   setBusy('Liczę trasę…');
   let r;
   try {
-    r = await computeRoute({ x: st.x, y: st.y, z: st.z }, { x: p[0], y: p[1], z: p[2] }, phase => {
+    r = await computeRoute({ x: st.x, y: st.y, z: st.z }, goal, phase => {
       if (tok === guideToken) setBusy(phase === 'loading' ? 'Wczytuję mapy przejścia (tylko za pierwszym razem)…' : 'Liczę trasę…');
     });
   } catch (err) {
@@ -565,16 +663,7 @@ async function guide(bid, fromId = null) {
     return;
   }
   if (tok !== guideToken) return;
-  setBusy(null);
-
-  V.path = { segs: r.segs, start: r.start, boss: bid };
-  const zs = r.segs.map(s => floorLabel(s.z)).join(' → ');
-  const from = esc(st.name || 'startu');
-  const html = r.partial
-    ? `<b>Dojście częściowe</b> z ${from}: prowadzi tak daleko, jak pozwalają dane mapy (piętro ${floorLabel(r.lastZ)}, jeszcze ok. ${r.left} kratek od bossa; dalej brak danych o przejściu, np. dziura, lina, teleport lub quest). ${r.steps} kroków (${zs}).`
-    : `Z <b>${from}</b>: ok. <b>${r.steps}</b> kroków, ${r.segs.length - 1} zmian pięter (${zs}).`;
-  info(html, { kind: r.partial ? 'warn' : '', legs: r.segs.map(s => ({ z: s.z, n: s.pts.length - 1 })) });
-  fit(r.segs[0]);
+  showRoute(bid, r, st.name || 'startu', goal);
 }
 
 /* ---------- lista ---------- */
@@ -669,21 +758,128 @@ async function discord(text, hook = cfg.hook) {
   }
 }
 
-function check(bid) {
-  const b = byId[bid], who = cfg.nick || 'ktoś';
+const refresh = () => { renderList(); renderCard(); requestDraw(); };
+
+async function check(bid) {
+  const b = byId[bid];
+  if (online) {
+    const prev = checks[bid];
+    checks[bid] = { t: Date.now() + clockSkew, by: me?.name || "ja" };
+    refresh();
+    try {
+      const r = await apiFetch('/api/checks', { method: 'POST', body: JSON.stringify({ boss: bid }) });
+      checks[bid] = { t: r.t, by: r.by };
+      refresh();
+      toast(`${b.n}: sprawdzony, wraca za 3h`);
+    } catch {
+      prev ? (checks[bid] = prev) : delete checks[bid];
+      refresh();
+    }
+    return;
+  }
+  const who = cfg.nick || 'ktoś';
   checks[bid] = { t: Date.now(), by: who };
   store.set('checks', checks);
-  renderList(); renderCard(); requestDraw();
+  refresh();
   toast(`${b.n}: sprawdzony, wraca za 3h`);
   discord(`✅ **${who}** sprawdził **${b.n}** (${b.c}). Następne sprawdzenie za 3h.`);
 }
 
-function undo(bid) {
+async function undo(bid) {
+  const prev = checks[bid];
   delete checks[bid];
-  store.set('checks', checks);
-  renderList(); renderCard(); requestDraw();
+  refresh();
+  if (online) {
+    try { await apiFetch('/api/checks?boss=' + encodeURIComponent(bid), { method: 'DELETE' }); }
+    catch { if (prev) checks[bid] = prev; refresh(); return; }
+  } else store.set('checks', checks);
   toast('Cofnięto sprawdzenie');
 }
+
+/* ---------- tryb z serwerem: logowanie przez Discord, wspólne sprawdzenia ---------- */
+let online = false, me = null, clockSkew = 0, pollTimer = 0;
+
+class AuthError extends Error {}
+async function apiFetch(path, init = {}) {
+  let res;
+  try {
+    res = await fetch(API + path, { ...init, headers: { Authorization: 'Bearer ' + store.get('session', ''), 'Content-Type': 'application/json', ...init.headers } });
+  } catch {
+    setSync(false);
+    toast('Brak połączenia z serwerem', 'err');
+    throw new Error('network');
+  }
+  if (res.status === 401) { showGate('expired'); throw new AuthError(); }
+  if (!res.ok) { toast(`Serwer: błąd ${res.status}`, 'err'); throw new Error(String(res.status)); }
+  setSync(true);
+  return res.json();
+}
+function setSync(ok) {
+  const el = $('#cfg .sync');
+  if (el) { el.classList.toggle('off', !ok); el.title = ok ? 'Połączono z serwerem' : 'Brak połączenia z serwerem'; }
+}
+
+async function pullChecks() {
+  if (!online || document.hidden) return;
+  try {
+    const r = await apiFetch('/api/checks');
+    clockSkew = r.now - Date.now();
+    for (const k of Object.keys(checks)) delete checks[k];
+    Object.assign(checks, r.checks);
+    refresh();
+  } catch { /* komunikat już był */ }
+}
+
+const GATE_ERRORS = {
+  no_role: () => `Nie masz rangi ${esc(CONFIG.roleName)} na serwerze Discord. Poproś kogoś z ekipy o nadanie rangi i zaloguj się jeszcze raz.`,
+  not_member: () => 'Nie jesteś na naszym serwerze Discord. Dołącz do niego i zaloguj się jeszcze raz.',
+  cancelled: () => 'Logowanie przerwane.',
+  expired: () => 'Sesja wygasła, zaloguj się ponownie.',
+  state: () => 'Logowanie trwało za długo albo zostało otwarte w innej karcie. Spróbuj jeszcze raz.',
+  discord: () => 'Discord nie odpowiedział poprawnie. Spróbuj za chwilę.',
+};
+function showGate(err) {
+  online = false;
+  clearInterval(pollTimer);
+  if (err === 'expired') store.set('session', '');
+  $('#gateRole').textContent = CONFIG.roleName;
+  $('#gateErr').hidden = !err;
+  if (err) $('#gateErr').innerHTML = (GATE_ERRORS[err] || (() => 'Nie udało się zalogować.'))();
+  $('#gate').hidden = false;
+  $('#app').inert = true;
+}
+$('#login').onclick = () => {
+  const back = location.origin + location.pathname + location.search;
+  location.href = `${API}/auth/login?return=${encodeURIComponent(back)}`;
+};
+
+async function startOnline() {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (hash.has('session') || hash.has('auth_error')) {
+    if (hash.get('session')) store.set('session', hash.get('session'));
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  if (hash.get('auth_error')) { showGate(hash.get('auth_error')); return; }
+  if (!store.get('session', '')) { showGate(); return; }
+  try { me = await apiFetch('/api/me'); } catch { if (!$('#gate').hidden) return; }
+  online = true;
+  $('#app').classList.add('online');
+  $('#dlg').classList.add('online');
+  $('#app').inert = false;
+  $('#gate').hidden = true;
+  $('#account').hidden = false;
+  if (me) {
+    $('#accName').textContent = me.name;
+    $('#accAvatar').src = me.avatar || '';
+    $('#cfg').innerHTML = (me.avatar ? `<img class="avatar" src="${esc(me.avatar)}" alt="">` : icon('settings')) + '<span class="sync"></span>';
+    $('#cfg').classList.remove('btn-icon');
+    $('#cfg').title = `${me.name} · ustawienia`;
+  }
+  await pullChecks();
+  pollTimer = setInterval(pullChecks, (CONFIG.pollSeconds || 20) * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pullChecks(); });
+}
+$('#logout').onclick = () => { store.set('session', ''); $('#dlg').close('cancel'); showGate(); };
 
 function openNote(bid) {
   const dlg = $('#noteDlg');
@@ -750,14 +946,16 @@ $('#auto').onchange = () => { ui.auto = $('#auto').checked; saveUi(); if (ui.aut
 $('#route').onclick = planRoute;
 
 const startSel = $('#start');
-startSel.innerHTML = STARTS.map((s, i) => `<option value="${i}">${esc(s[0])}</option>`).join('')
-  + `<option value="${CUSTOM_START}">Własny punkt (kliknij na mapie)</option>`;
-startSel.value = String(Math.min(store.get('startIdx', 0), CUSTOM_START));
+startSel.innerHTML = '<option value="auto">Najbliższe miasto</option>'
+  + STARTS.map(c => `<option value="${esc(c[0])}">${esc(c[0])}</option>`).join('')
+  + '<option value="custom">Własny punkt (kliknij na mapie)</option>';
+startSel.value = startChoice();
+if (startSel.selectedIndex < 0) startSel.value = 'auto';
 startSel.onchange = () => {
-  const i = +startSel.value;
-  store.set('startIdx', i);
+  const c = startSel.value;
+  store.set('start', c);
   V.path = null; V.routeInfo = null;
-  if (i === CUSTOM_START && !store.get('cstart', null)) {
+  if (c === 'custom' && !store.get('cstart', null)) {
     V.placingStart = true; V.placing = null;
     cv.classList.add('place');
     if (isMobile()) setView('map');
@@ -765,8 +963,8 @@ startSel.onchange = () => {
     return;
   }
   const s = startPt();
-  if (s) fly(s.x, s.y, s.z, 1.2);
-  if (V.sel && ui.auto && pins(byId[V.sel]).length) guide(V.sel); else renderCard();
+  if (s && !V.sel) fly(s.x, s.y, s.z, 1.2);
+  if (V.sel && ui.auto && pins(byId[V.sel]).length) guide(V.sel); else { renderCard(); requestDraw(); }
 };
 
 const dlg = $('#dlg');
@@ -803,3 +1001,4 @@ document.addEventListener('keydown', e => {
 renderFloors();
 renderList();
 renderCard();
+if (API) startOnline();

@@ -8,6 +8,7 @@
 <title>Tibia Nemesis Tracker</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f5b83d'/%3E%3Cstop offset='1' stop-color='%23f07b3f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M16 26s7-3.5 7-8.75V11l-7-2.6L9 11v6.25C9 22.5 16 26 16 26z' fill='none' stroke='%23161009' stroke-width='2.4' stroke-linejoin='round'/%3E%3Cpath d='m12.8 16.4 2.3 2.3 4.2-4.4' fill='none' stroke='%23161009' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/app.css">
+<script defer src="js/config.js"></script>
 <script defer src="js/data.js"></script>
 <script defer src="js/app.js"></script>
 </head>
@@ -34,9 +35,22 @@
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7Z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+    <symbol id="i-discord" viewBox="0 0 24 24"><path d="M8.5 12.5h.01M15.5 12.5h.01" stroke-width="3"/><path d="M7 17c-2 0-4-1-4-1 0-5 1.5-9 3.5-10.5C8 5 9.5 5 9.5 5l.5 1.2a11 11 0 0 1 4 0l.5-1.2s1.5 0 3 .5C19.5 7 21 11 21 16c0 0-2 1-4 1l-1-1.6M7 17l1-1.6M7.5 15c3 1.4 6 1.4 9 0"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m8.5 12 2.5 2.5 4.5-4.5"/></symbol>
   </defs>
 </svg>
+
+<div class="gate" id="gate" hidden>
+  <div class="gate-card">
+    <span class="logo logo-lg"><svg class="i"><use href="#i-shield"/></svg></span>
+    <h1>Nemesis Tracker</h1>
+    <p id="gateText">Tracker jest tylko dla rangi <b id="gateRole">Hunter</b> na naszym Discordzie. Zaloguj się, żeby zobaczyć listę bossów, trasy i kto co sprawdził.</p>
+    <p class="gate-err" id="gateErr" hidden></p>
+    <button class="btn btn-discord btn-lg" id="login"><svg class="i"><use href="#i-discord"/></svg>Zaloguj przez Discord</button>
+    <small>Strona widzi tylko Twój nick i rangi na tym jednym serwerze.</small>
+  </div>
+</div>
 
 <div class="app" id="app" data-view="list">
   <header class="topbar">
@@ -135,18 +149,23 @@
       <h2>Ustawienia</h2>
       <button type="button" class="btn btn-ghost btn-icon" data-close aria-label="Zamknij"><svg class="i"><use href="#i-x"/></svg></button>
     </header>
-    <div class="field">
+    <div class="account" id="account" hidden>
+      <img id="accAvatar" alt="" width="40" height="40">
+      <div><b id="accName"></b><small>Zalogowany przez Discord · sprawdzenia widzi cała ekipa, a wiadomości na kanał wysyła serwer.</small></div>
+      <button type="button" class="btn btn-sm" id="logout"><svg class="i"><use href="#i-logout"/></svg>Wyloguj</button>
+    </div>
+    <div class="field local-only">
       <label for="nick">Twój nick</label>
       <input id="nick" maxlength="40" placeholder="np. Knight Maciek" autocomplete="nickname">
       <small>Widać go przy sprawdzeniach i w wiadomościach na Discordzie.</small>
     </div>
-    <div class="field">
+    <div class="field local-only">
       <label for="hook">Discord webhook (opcjonalnie)</label>
       <input id="hook" type="url" placeholder="https://discord.com/api/webhooks/…" autocomplete="off" spellcheck="false">
       <small>Zapisuje się tylko w tej przeglądarce. Discord: Ustawienia kanału → Integracje → Webhooki.</small>
     </div>
     <div class="modal-row">
-      <button type="button" class="btn btn-discord" id="test"><svg class="i"><use href="#i-send"/></svg>Wyślij test</button>
+      <button type="button" class="btn btn-discord local-only" id="test"><svg class="i"><use href="#i-send"/></svg>Wyślij test</button>
       <button type="button" class="btn" id="exp"><svg class="i"><use href="#i-copy"/></svg>Kopiuj moje pozycje</button>
     </div>
     <footer class="modal-foot">
