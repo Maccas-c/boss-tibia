@@ -66,7 +66,9 @@ dialog input{width:100%}
   <input id="q" type="search" placeholder="Szukaj bossa lub miasta…" aria-label="Szukaj" style="flex:1;min-width:150px">
   <select id="f" aria-label="Filtr"><option value="all">Wszystkie</option><option value="todo">Do sprawdzenia</option><option value="done">Sprawdzone (&lt;3h)</option></select>
   <label class="st" style="display:flex;align-items:center;gap:5px"><input type="checkbox" id="sp" checked style="width:auto"> bossy w nawiasach</label>
-  <button id="route" class="pri">Zaplanuj trasę</button>
+  <select id="start" aria-label="Punkt startu trasy"></select>
+  <label class="st" style="display:flex;align-items:center;gap:5px"><input type="checkbox" id="auto" checked style="width:auto"> auto-trasa</label>
+  <button id="route" class="pri">Kolejność bossów</button>
   <button id="cfg" class="ds">Discord / nick</button>
 </div>
 <div class="wrap">
@@ -76,7 +78,7 @@ dialog input{width:100%}
       <canvas id="cv" tabindex="0" aria-label="Mapa Tibii z pozycjami bossów"></canvas>
       <div class="floors" id="floors"></div>
       <div class="zoom"><button id="zi" aria-label="Przybliż">+</button><button id="zo" aria-label="Oddal">−</button></div>
-      <div class="hint">Przeciągnij, aby przesuwać. Kółko myszy przybliża. Piętra po lewej: 0 = parter, − = podziemia, + = wyżej.</div>
+      <div class="hint">Przeciągnij, aby przesuwać, kółko przybliża. Piętra po lewej: 0 = parter, − = podziemia. Różowa linia = droga ze startu do bossa.</div>
     </div>
     <div class="info" id="info">Wybierz bossa z listy albo kliknij pin na mapie.</div>
   </div>
@@ -130,7 +132,7 @@ const isDone=b=>{const s=state[b.id];return s&&Date.now()-s.t<H3};
 
 /* ---------- mapa ---------- */
 const cv=$("cv"),ctx=cv.getContext("2d");
-const V={z:7,cx:32360,cy:32150,s:0.45,sel:null,placing:null,route:[]};
+const V={path:null,msg:null,placingStart:false,z:7,cx:32360,cy:32150,s:0.45,sel:null,placing:null,route:[]};
 const imgs={};
 function img(z){if(!imgs[z]){const i=new Image();i.onload=draw;i.src="map/floor-"+String(z).padStart(2,"0")+".png";imgs[z]=i}return imgs[z]}
 function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;ctx.setTransform(d,0,0,d,0,0);draw()}
@@ -145,6 +147,16 @@ function draw(){
   // trasa
   if(V.route.length){ctx.strokeStyle="#7fd4ff";ctx.lineWidth=2;ctx.setLineDash([6,5]);ctx.beginPath();let pen=false;
     V.route.forEach(r=>{const q=pins(byId[r])[0];if(!q||q[2]!==V.z){pen=false;return}const X=sx(q[0]),Y=sy(q[1]);pen?ctx.lineTo(X,Y):ctx.moveTo(X,Y);pen=true});ctx.stroke();ctx.setLineDash([])}
+  if(V.path){
+    for(const sg of V.path.segs){if(sg.z!==V.z)continue;ctx.beginPath();ctx.lineJoin="round";
+      sg.pts.forEach(([x,y],i)=>{const A=sx(X0+x+.5),B=sy(Y0+y+.5);i?ctx.lineTo(A,B):ctx.moveTo(A,B)});
+      const lw=Math.max(3,V.s*1.4);ctx.lineWidth=lw+2.5;ctx.strokeStyle="#000c";ctx.stroke();ctx.lineWidth=lw;ctx.strokeStyle="#ff4fd8";ctx.stroke()}
+    V.path.segs.forEach((sg,i)=>{if(sg.z!==V.z)return;const nx=V.path.segs[i+1],pv=V.path.segs[i-1];
+      for(const [o,q,dir] of [[nx,sg.pts[sg.pts.length-1],nx&&nx.z],[pv,sg.pts[0],pv&&pv.z]]){if(!o)continue;
+        const A=sx(X0+q[0]+.5),B=sy(Y0+q[1]+.5);ctx.beginPath();ctx.arc(A,B,9,0,7);ctx.fillStyle="#ffffff";ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="#ff4fd8";ctx.stroke();
+        ctx.fillStyle="#222";ctx.font="bold 12px Georgia";ctx.textAlign="center";ctx.fillText(dir>V.z?"↓":"↑",A,B+4);ctx.textAlign="left"}})}
+  const sp=V.path?V.path.start:startPt();
+  if(sp&&sp.z===V.z){const A=sx(sp.x),B=sy(sp.y);ctx.beginPath();ctx.arc(A,B,8,0,7);ctx.fillStyle="#3ddc84";ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="#062";ctx.stroke();ctx.fillStyle="#042";ctx.font="bold 11px Georgia";ctx.textAlign="center";ctx.fillText("S",A,B+4);ctx.textAlign="left"}
   const list=visiblePins(V.z);
   for(const {b,q,first} of list){
     const X=sx(q[0]),Y=sy(q[1]);if(X<-20||Y<-20||X>w+20||Y>h+20)continue;
@@ -175,18 +187,23 @@ function select(bid,go=true){
   V.sel=bid;const b=byId[bid],p=pins(b);
   if(go&&p.length){const q=p[0];fly(q[0],q[1],q[2])}
   if(go)document.querySelector(`[data-id="${CSS.escape(bid)}"]`)?.scrollIntoView({block:"nearest",behavior:"smooth"});
-  renderList();info();draw();
+  V.msg=null;renderList();info();draw();
+  if($("auto").checked&&startPt()&&pins(b).length)guide(bid);
 }
 function info(){
-  const el=$("info");if(V.placing){el.innerHTML=`Kliknij na mapie miejsce, gdzie jest <b>${esc(byId[V.placing].n)}</b> (aktualne piętro: ${fl(V.z)}). <button onclick="cancelPlace()">Anuluj</button>`;return}
-  if(!V.sel){el.textContent="Wybierz bossa z listy albo kliknij pin na mapie.";return}
-  const b=byId[V.sel],p=pins(b),done=isDone(b);
-  const pts=p.map((q,i)=>`<button onclick="fly(${q[0]},${q[1]},${q[2]},2.2)">${fl(q[2])} · ${TYPE[q[3]]}</button>`).join(" ");
+  const el=$("info");
+  if(V.placing){el.innerHTML=`Kliknij na mapie miejsce, gdzie jest <b>${esc(byId[V.placing].n)}</b> (piętro: ${fl(V.z)}). <button onclick="cancelPlace()">Anuluj</button>`;return}
+  if(V.placingStart){el.innerHTML=`Kliknij na mapie swój punkt startu (piętro: ${fl(V.z)}). <button onclick="cancelPlace()">Anuluj</button>`;return}
+  if(V.msg){el.innerHTML=V.msg;return}
+  if(!V.sel){el.textContent="Wybierz bossa z listy albo kliknij pin na mapie. Wybierz też punkt startu, a trasa wyznaczy się sama.";return}
+  const b=byId[V.sel],p=pins(b);
+  const pts=p.map(q=>`<button onclick="fly(${q[0]},${q[1]},${q[2]},2.2)">${fl(q[2])} · ${TYPE[q[3]]}</button>`).join(" ");
   el.innerHTML=`<b>${esc(b.n)}</b> <span class="tag">${esc(b.c)}</span><div class="loc ${p.length?"":"no"}">${p.length?"Pozycje (kliknij, aby przejść): ":"Brak współrzędnych, ustaw pin ręcznie."}</div><div class="row">${pts}</div>
-  <div class="row"><button class="pri" onclick="check('${esc(b.c)}','${esc(b.raw)}')">Sprawdzone</button><button onclick="place('${esc(b.id)}')">Ustaw pozycję na mapie</button>${custom[b.id]?`<button onclick="resetPos('${esc(b.id)}')">Przywróć domyślną</button>`:""}</div>`;
+  <div class="row"><button class="pri" data-id="${esc(b.id)}" onclick="checkId(this.dataset.id)">Sprawdzone</button>${p.length?`<button data-id="${esc(b.id)}" onclick="guide(this.dataset.id)">Wyznacz trasę</button>`:""}<button data-id="${esc(b.id)}" onclick="place(this.dataset.id)">Ustaw pozycję</button>${custom[b.id]?`<button data-id="${esc(b.id)}" onclick="resetPos(this.dataset.id)">Przywróć domyślną</button>`:""}</div>`;
 }
+function checkId(bid){const b=byId[bid];check(b.c,b.raw)}
 function place(bid){V.placing=bid;cv.classList.add("place");info()}
-function cancelPlace(){V.placing=null;cv.classList.remove("place");info()}
+function cancelPlace(){V.placing=null;V.placingStart=false;cv.classList.remove("place");info()}
 function resetPos(bid){delete custom[bid];ls.set("custom",custom);floors();renderList();info();draw()}
 // interakcje
 let drag=null;
@@ -194,6 +211,7 @@ cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);drag={x:
 cv.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;V.cx=drag.cx-dx/V.s;V.cy=drag.cy-dy/V.s;draw()});
 cv.addEventListener("pointerup",e=>{const d=drag;drag=null;if(!d||d.moved)return;
   const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+  if(V.placingStart){ls.set("cstart",{x:Math.round(tx(px)),y:Math.round(ty(py)),z:V.z,name:"Własny punkt"});cancelPlace();draw();toast("Start ustawiony");if(V.sel&&$("auto").checked)guide(V.sel);return}
   if(V.placing){custom[V.placing]={x:Math.round(tx(px)),y:Math.round(ty(py)),z:V.z};ls.set("custom",custom);const bid=V.placing;cancelPlace();floors();select(bid,false);toast("Pozycja zapisana");return}
   let best=null,bd=14;for(const {b,q} of visiblePins(V.z)){const dd=Math.hypot(sx(q[0])-px,sy(q[1])-py);if(dd<bd){bd=dd;best=b}}
   if(best)select(best.id,false)});
@@ -209,11 +227,82 @@ function planRoute(){
   let cur=V.sel&&cand.find(b=>b.id===V.sel)||cand[0],left=cand.filter(b=>b!==cur),order=[cur];
   const dist=(a,b)=>{const p=pins(a)[0],q=pins(b)[0];return Math.hypot(p[0]-q[0],p[1]-q[1])+(p[2]!==q[2]?60:0)};
   while(left.length){left.sort((a,b)=>dist(cur,a)-dist(cur,b));cur=left.shift();order.push(cur)}
-  V.route=order.map(b=>b.id);const p=pins(order[0])[0];fly(p[0],p[1],p[2],.8);
-  $("info").innerHTML=`<b>Trasa (${order.length} bossów)</b><div class="st">${order.map((b,i)=>`${i+1}. ${esc(b.n)} (${fl(pins(b)[0][2])})`).join(" → ")}</div><div class="row"><button onclick="V.route=[];info();draw()">Wyczyść trasę</button></div>`;
+  V.route=order.map(b=>b.id);V.path=null;V.msg=null;const p=pins(order[0])[0];fly(p[0],p[1],p[2],.8);
+  $("info").innerHTML=`<b>Kolejność (${order.length} bossów)</b><div class="st">Kliknij „Dojście”, aby wyznaczyć drogę do bossa z poprzedniego punktu (pierwszy: ze startu).</div><div class="row">${order.map((b,i)=>`<button data-id="${esc(b.id)}" data-from="${i?esc(order[i-1].id):""}" onclick="guide(this.dataset.id,this.dataset.from||null)">${i+1}. ${esc(b.n)} (${fl(pins(b)[0][2])})</button>`).join("")}</div><div class="row"><button onclick="V.route=[];info();draw()">Wyczyść kolejność</button></div>`;
   draw();
 }
 $("route").onclick=planRoute;
+
+
+/* ---------- wyznaczanie drogi (A* po mapie przejścia, ze schodami między piętrami) ---------- */
+const GW=2560,GH=2048,FL0=3,FL1=15,GWH=GW*GH;
+const STARTS=[["Thais",32369,32241,7],["Carlin",32360,31782,7],["Ab'Dendriel",32732,31634,7],["Venore",32957,32076,7],["Port Hope",32595,32746,7],["Liberty Bay",32317,32826,7],["Ankrahmun",33194,32853,7],["Darashia",33213,32454,7],["Edron",33191,31818,7],["Svargrond",32213,31133,7],["Kazordoon",32649,31925,11],["Własny punkt (kliknij na mapie)",0,0,0]];
+const walk={},adj=new Map();let assetsP=null;
+function startPt(){const i=+$("start").value;if(i===STARTS.length-1)return ls.get("cstart",null);const s=STARTS[i];return{x:s[1],y:s[2],z:s[3],name:s[0]}}
+function loadWalk(z){return new Promise((res,rej)=>{if(walk[z])return res();const im=new Image();im.onload=()=>{const c=document.createElement("canvas");c.width=GW;c.height=GH;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0);const d=g.getImageData(0,0,GW,GH).data,w=new Uint8Array(GW*GH);for(let i=0,j=0;j<w.length;i+=4,j++)w[j]=d[i]>127?1:0;walk[z]=w;res()};im.onerror=rej;im.src="map/walk-"+String(z).padStart(2,"0")+".png"})}
+function loadAssets(){
+  if(assetsP)return assetsP;
+  const add=(a,b)=>{const l=adj.get(a);l?l.push(b):adj.set(a,[b])};
+  assetsP=Promise.all([fetch("map/links.json").then(r=>r.json()).then(L=>{for(const [z,x,y,x2,y2] of L){const a=z*GWH+y*GW+x,b=(z+1)*GWH+y2*GW+x2;add(a,b);add(b,a)}}),
+    ...Array.from({length:FL1-FL0+1},(_,i)=>loadWalk(FL0+i))]);
+  assetsP.catch(()=>{assetsP=null});return assetsP}
+function snap(z,x,y,r=14){const w=walk[z];if(!w)return null;if(w[y*GW+x])return[x,y];let best=null,bd=1e9;
+  for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=GW||Y>=GH||!w[Y*GW+X])continue;const d=dx*dx+dy*dy;if(d<bd){bd=d;best=[X,Y]}}return best}
+function findPath(s,g,margin,partial){
+  const x0=Math.max(0,Math.min(s.x,g.x)-margin),x1=Math.min(GW-1,Math.max(s.x,g.x)+margin),y0=Math.max(0,Math.min(s.y,g.y)-margin),y1=Math.min(GH-1,Math.max(s.y,g.y)+margin);
+  const WW=x1-x0+1,N=WW*(y1-y0+1),G={},P={};
+  const ga=z=>G[z]||(P[z]=new Int32Array(N).fill(-1),G[z]=new Float32Array(N).fill(Infinity));
+  const sid=s.z*N+(s.y-y0)*WW+(s.x-x0),gid=g.z*N+(g.y-y0)*WW+(g.x-x0);
+  const h=(x,y)=>{const dx=Math.abs(x-g.x),dy=Math.abs(y-g.y);return 1.15*(dx+dy-.5858*Math.min(dx,dy))};
+  let cap=1<<16,hf=new Float64Array(cap),hi=new Int32Array(cap),hn=0;
+  const push=(f,i)=>{if(hn===cap){cap*=2;const a=new Float64Array(cap);a.set(hf);hf=a;const b=new Int32Array(cap);b.set(hi);hi=b}let k=hn++;while(k>0){const p=(k-1)>>1;if(hf[p]<=f)break;hf[k]=hf[p];hi[k]=hi[p];k=p}hf[k]=f;hi[k]=i};
+  const pop=()=>{const r=hi[0];hn--;if(hn>0){const f=hf[hn],i=hi[hn];let k=0;for(;;){let c=2*k+1;if(c>=hn)break;if(c+1<hn&&hf[c+1]<hf[c])c++;if(hf[c]>=f)break;hf[k]=hf[c];hi[k]=hi[c];k=c}hf[k]=f;hi[k]=i}return r};
+  ga(s.z)[sid-s.z*N]=0;push(h(s.x,s.y),sid);
+  const D=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[1,-1,1.414],[-1,1,1.414],[-1,-1,1.414]];
+  let pops=0,found=false,bestM=1e18,bestId=-1;
+  while(hn){
+    const id=pop(),z=(id/N)|0,loc=id-z*N;if(id===gid){found=true;break}if(++pops>4e6)break;
+    if(partial){const bx=x0+loc%WW,by=y0+((loc/WW)|0),m=h(bx,by)+90*Math.abs(z-g.z);if(m<bestM){bestM=m;bestId=id}}
+    const gz=G[z],gv=gz[loc],ax=x0+loc%WW,ay=y0+((loc/WW)|0),w=walk[z],pz=P[z];
+    for(const [dx,dy,c] of D){const X=ax+dx,Y=ay+dy;if(X<x0||X>x1||Y<y0||Y>y1||!w[Y*GW+X])continue;
+      const nl=(Y-y0)*WW+(X-x0),ng=gv+c;if(ng<gz[nl]){gz[nl]=ng;pz[nl]=id;push(ng+h(X,Y),z*N+nl)}}
+    const ln=adj.get(z*GWH+ay*GW+ax);
+    if(ln)for(const k of ln){const z2=(k/GWH)|0,r=k-z2*GWH,Y=(r/GW)|0,X=r%GW;if(X<x0||X>x1||Y<y0||Y>y1)continue;
+      const g2=ga(z2),nl=(Y-y0)*WW+(X-x0),ng=gv+3;if(ng<g2[nl]){g2[nl]=ng;P[z2][nl]=id;push(ng+h(X,Y),z2*N+nl)}}
+  }
+  if(!found&&!(partial&&bestId>=0))return null;
+  const endId=found?gid:bestId,nodes=[];for(let id=endId;id!==-1;){const z=(id/N)|0,loc=id-z*N;nodes.push([z,x0+loc%WW,y0+((loc/WW)|0)]);id=P[z][loc]}
+  nodes.reverse();const segs=[];
+  for(const [z,x,y] of nodes){const L=segs[segs.length-1];L&&L.z===z?L.pts.push([x,y]):segs.push({z,pts:[[x,y]]})}
+  const last=nodes[nodes.length-1];
+  return{segs,steps:nodes.length-1,partial:!found,left:Math.round(Math.hypot(last[1]-g.x,last[2]-g.y)),lastZ:last[0]}
+}
+function fit(sg){let a=1e9,b=1e9,c=-1,d=-1;for(const [x,y] of sg.pts){a=Math.min(a,x);c=Math.max(c,x);b=Math.min(b,y);d=Math.max(d,y)}
+  V.z=sg.z;V.cx=X0+(a+c)/2;V.cy=Y0+(b+d)/2;V.s=Math.min(6,Math.max(.3,Math.min(W()/(c-a+60),Hh()/(d-b+60))));floors();draw()}
+function showLeg(i){if(V.path&&V.path.segs[i])fit(V.path.segs[i])}
+let guideTok=0;
+async function guide(bid,fromId){
+  const tok=++guideTok,b=byId[bid],p=pins(b)[0];if(!p){toast("Ten boss nie ma pozycji na mapie");return}
+  let st;if(fromId){const q=pins(byId[fromId])[0];st=q&&{x:q[0],y:q[1],z:q[2],name:byId[fromId].n}}else st=startPt();
+  if(!st){V.msg="Najpierw wybierz punkt startu (lista u góry) albo kliknij start na mapie.";info();return}
+  if(p[2]<FL0||st.z<FL0){V.msg="Ta trasa wychodzi poza obsługiwane piętra.";info();return}
+  V.msg=`Szukam drogi do <b>${esc(b.n)}</b>… (pierwsze liczenie wczytuje mapy przejścia)`;info();
+  try{await loadAssets()}catch{V.msg="Nie udało się wczytać danych trasy. Otwórz stronę przez GitHub Pages lub lokalny serwer (nie przez plik file://).";info();return}
+  await new Promise(r=>setTimeout(r,30));if(tok!==guideTok)return;
+  const sp=snap(st.z,st.x-X0,st.y-Y0),gp=snap(p[2],p[0]-X0,p[1]-Y0);
+  if(!sp||!gp){V.msg="Punkt startu lub bossa leży poza przejezdnym terenem. Ustaw start gdzie indziej.";info();return}
+  const S={z:st.z,x:sp[0],y:sp[1]},T={z:p[2],x:gp[0],y:gp[1]};
+  const r=findPath(S,T,250,false)||findPath(S,T,900,true);
+  if(tok!==guideTok)return;
+  if(!r){V.path=null;V.msg=`Nie znalazłem drogi do <b>${esc(b.n)}</b> z tego startu (np. inna wyspa, prom albo przejście, którego nie ma w danych). Wybierz start bliżej bossa.`;info();draw();return}
+  V.path={segs:r.segs,start:{x:X0+S.x,y:Y0+S.y,z:S.z},boss:bid};
+  const zs=r.segs.map(s=>fl(s.z)).join(" → ");
+  const head=r.partial?`<b>Dojście częściowe do ${esc(b.n)}</b> z ${esc(st.name||"startu")}: prowadzi tak daleko, jak pozwalają dane mapy (piętro ${fl(r.lastZ)}, jeszcze ok. ${r.left} kratek od bossa; dalej brak danych o przejściu, np. dziura, lina, teleport lub quest). ${r.steps} kroków (${zs}).`:`<b>Trasa do ${esc(b.n)}</b> z ${esc(st.name||"startu")}: ok. ${r.steps} kroków, ${r.segs.length-1} zmian pięter (${zs}).`;
+  V.msg=`${head}
+   <div class="row" style="margin-top:6px">${r.segs.map((s,i)=>`<button onclick="showLeg(${i})">${i+1}. piętro ${fl(s.z)} · ${s.pts.length-1} kr.</button>`).join("")}</div>
+   <div class="st" style="margin-top:4px">Trasa nie uwzględnia wymagań (lina, łopata, questy, zamknięte drzwi), więc traktuj ją jako podpowiedź.</div>`;
+  info();fit(r.segs[0]);
+}
 
 /* ---------- lista ---------- */
 const wiki=n=>"https://tibia.fandom.com/wiki/Special:Search?go=Go&query="+encodeURIComponent(n);
@@ -248,6 +337,9 @@ $("cfg").onclick=()=>{$("nick").value=cfg.nick;$("hook").value=cfg.hook;$("dlg")
 $("close").onclick=()=>{cfg={nick:$("nick").value.trim(),hook:$("hook").value.trim()};ls.set("cfg",cfg);$("dlg").close();toast("Zapisano")};
 $("test").onclick=()=>{cfg={nick:$("nick").value.trim(),hook:$("hook").value.trim()};discord("🔔 Test połączenia z Nemesis Tracker");toast("Wysłano test")};
 $("exp").onclick=()=>{navigator.clipboard?.writeText(JSON.stringify(custom,null,1)).then(()=>toast("Skopiowano"),()=>toast("Nie udało się skopiować"))};
+$("start").innerHTML=STARTS.map((s,i)=>`<option value="${i}">Start: ${esc(s[0])}</option>`).join("");$("start").value=ls.get("startIdx",0);
+$("start").onchange=()=>{ls.set("startIdx",+$("start").value);V.path=null;V.msg=null;if(+$("start").value===STARTS.length-1&&!ls.get("cstart",null)){V.placingStart=true;cv.classList.add("place");info();return}
+  const s=startPt();if(s)fly(s.x,s.y,s.z,1.2);if(V.sel&&$("auto").checked)guide(V.sel);else{info();draw()}};
 floors();size();renderList();setInterval(()=>{renderList();draw()},30000);
 </script>
 </body>
