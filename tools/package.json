@@ -1,0 +1,13 @@
+{
+  "name": "nemesis-tracker-tools",
+  "private": true,
+  "type": "module",
+  "description": "Narzędzia do przeliczenia danych tras: node build-links.mjs, potem node build-routes.mjs",
+  "scripts": {
+    "links": "node build-links.mjs",
+    "routes": "node build-routes.mjs"
+  },
+  "dependencies": {
+    "pngjs": "^7.0.0"
+  }
+}

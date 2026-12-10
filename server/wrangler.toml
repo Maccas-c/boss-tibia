@@ -1,0 +1,24 @@
+# Nemesis Tracker API (Cloudflare Worker). Instrukcja: server/README.md
+name = "nemesis-tracker-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Discord Developer Portal → Twoja aplikacja → OAuth2 → Client ID
+DISCORD_CLIENT_ID = ""
+# Discord: prawy klik na serwer → Kopiuj ID serwera (wymaga trybu dewelopera)
+DISCORD_GUILD_ID = ""
+# ID rang z dostępem, po przecinku (np. Hunter). Discord: Ustawienia serwera → Role → prawy klik → Kopiuj ID roli
+DISCORD_ROLE_IDS = ""
+# Adres strony i dozwolone originy (po przecinku)
+APP_URL = "https://maccas-c.github.io/boss-tibia/"
+APP_ORIGINS = "https://maccas-c.github.io"
+# Ile godzin ważne jest logowanie
+SESSION_HOURS = "12"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nemesis-tracker"
+database_id = ""
+
+# Sekrety (nie wpisuj ich tutaj): wrangler secret put DISCORD_CLIENT_SECRET / SESSION_SECRET / DISCORD_WEBHOOK_URL
