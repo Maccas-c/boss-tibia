@@ -2,345 +2,179 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e14">
+<meta name="description" content="Lista bossów nemesis w Tibii z licznikiem 3h, mapą pięter i automatyczną trasą.">
 <title>Tibia Nemesis Tracker</title>
-<style>
-:root{--bg:#121c19;--panel:#1b2a26;--line:#2f4741;--txt:#e8e4d4;--mut:#8fa59d;--ok:#e0a526;--done:#4f8f6f;--ds:#5865f2;--sel:#7fd4ff}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 Georgia,"Times New Roman",serif}
-header{padding:14px 16px 6px}
-h1{margin:0;font-size:24px}
-.sub{color:var(--mut);font-size:13px}
-.bar{padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:sticky;top:0;background:var(--bg);z-index:20;border-bottom:1px solid var(--line)}
-input,button,select{font:inherit;color:var(--txt);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
-input:focus-visible,button:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid var(--ok);outline-offset:1px}
-button{cursor:pointer}button:hover{border-color:var(--mut)}
-.pri{background:var(--ok);color:#1a1a1a;border-color:var(--ok);font-weight:bold}
-.ds{background:var(--ds);border-color:var(--ds)}
-.wrap{display:grid;grid-template-columns:minmax(330px,440px) 1fr;gap:12px;padding:0 16px 40px}
-#list{min-width:0}
-.mapcol{position:sticky;top:58px;height:calc(100vh - 70px);display:flex;flex-direction:column;gap:6px;min-height:380px}
-.mapbox{position:relative;flex:1;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#0a1210}
-canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-canvas.place{cursor:crosshair}
-.floors{position:absolute;left:8px;top:8px;display:flex;flex-direction:column;gap:3px;max-height:calc(100% - 16px);overflow:auto}
-.floors button{padding:2px 8px;font-size:13px;background:#0e1815cc;min-width:42px}
-.floors button.on{background:var(--ok);color:#1a1a1a;border-color:var(--ok);font-weight:bold}
-.floors button.has{border-color:var(--sel)}
-.zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:3px}
-.zoom button{width:34px;height:34px;padding:0;font-size:18px;background:#0e1815cc}
-.hint{position:absolute;left:60px;bottom:8px;right:8px;font-size:12px;color:var(--mut);pointer-events:none}
-.info{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:8px 10px;font-size:14px;min-height:56px}
-.info b{font-size:16px}.info .row{margin-top:6px}
-section{margin-top:14px}
-h2{font-size:17px;margin:0 0 6px;padding-bottom:3px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
-h2 small{color:var(--mut);font-weight:normal}
-.boss{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:6px;padding:8px 10px;margin-bottom:6px;display:flex;flex-direction:column;gap:5px;cursor:pointer}
-.boss.done{border-left-color:var(--done)}
-.boss.sel{outline:2px solid var(--sel)}
-.boss.sp .n{color:var(--mut)}
-.n{font-weight:bold}.tag{font-size:12px;color:var(--mut);font-weight:normal}
-.st{font-size:13px;color:var(--mut)}
-.boss.done .st b{color:var(--done)}.boss:not(.done) .st b{color:var(--ok)}
-.row{display:flex;gap:6px;flex-wrap:wrap}
-.row button,.lnk{padding:3px 9px;font-size:13px}
-.lnk{color:var(--txt);text-decoration:none;border:1px solid var(--line);border-radius:6px}
-.note{font-size:13px;border-left:2px solid var(--line);padding-left:8px;white-space:pre-wrap}
-.loc{font-size:13px;color:var(--sel)}.loc.no{color:var(--mut)}
-dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:10px;max-width:460px;width:92%}
-dialog::backdrop{background:#000a}
-dialog label{display:block;margin:10px 0 4px;color:var(--mut);font-size:13px}
-dialog input{width:100%}
-.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
-.toast.on{opacity:1}
-@media (max-width:900px){.wrap{grid-template-columns:1fr}.mapcol{order:-1;height:56vh;top:100px;z-index:10;background:var(--bg)}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f5b83d'/%3E%3Cstop offset='1' stop-color='%23f07b3f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M16 26s7-3.5 7-8.75V11l-7-2.6L9 11v6.25C9 22.5 16 26 16 26z' fill='none' stroke='%23161009' stroke-width='2.4' stroke-linejoin='round'/%3E%3Cpath d='m12.8 16.4 2.3 2.3 4.2-4.4' fill='none' stroke='%23161009' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+<script defer src="js/data.js"></script>
+<script defer src="js/app.js"></script>
 </head>
 <body>
-<header>
-  <h1>Tibia Nemesis Tracker</h1>
-  <div class="sub">Kliknij bossa, a mapa pokaże, gdzie go szukać. Po oznaczeniu „Sprawdzone” boss wraca na listę po 3 godzinach.</div>
-</header>
-<div class="bar">
-  <input id="q" type="search" placeholder="Szukaj bossa lub miasta…" aria-label="Szukaj" style="flex:1;min-width:150px">
-  <select id="f" aria-label="Filtr"><option value="all">Wszystkie</option><option value="todo">Do sprawdzenia</option><option value="done">Sprawdzone (&lt;3h)</option></select>
-  <label class="st" style="display:flex;align-items:center;gap:5px"><input type="checkbox" id="sp" checked style="width:auto"> bossy w nawiasach</label>
-  <select id="start" aria-label="Punkt startu trasy"></select>
-  <label class="st" style="display:flex;align-items:center;gap:5px"><input type="checkbox" id="auto" checked style="width:auto"> auto-trasa</label>
-  <button id="route" class="pri">Kolejność bossów</button>
-  <button id="cfg" class="ds">Discord / nick</button>
-</div>
-<div class="wrap">
-  <main id="list"></main>
-  <div class="mapcol">
-    <div class="mapbox">
-      <canvas id="cv" tabindex="0" aria-label="Mapa Tibii z pozycjami bossów"></canvas>
-      <div class="floors" id="floors"></div>
-      <div class="zoom"><button id="zi" aria-label="Przybliż">+</button><button id="zo" aria-label="Oddal">−</button></div>
-      <div class="hint">Przeciągnij, aby przesuwać, kółko przybliża. Piętra po lewej: 0 = parter, − = podziemia. Różowa linia = droga ze startu do bossa.</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z"/><path d="M9 3v15M15 6v15"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-order" viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4Z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7Z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m8.5 12 2.5 2.5 4.5-4.5"/></symbol>
+  </defs>
+</svg>
+
+<div class="app" id="app" data-view="list">
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo"><svg class="i"><use href="#i-shield"/></svg></span>
+      <div class="brand-text">
+        <h1>Nemesis Tracker</h1>
+        <p>Tibia · bossy co 3 godziny</p>
+      </div>
     </div>
-    <div class="info" id="info">Wybierz bossa z listy albo kliknij pin na mapie.</div>
-  </div>
+
+    <div class="progress" id="progress" aria-live="polite">
+      <div class="progress-line"><span><b id="pDone">0</b> / <span id="pAll">0</span> sprawdzonych</span><span class="progress-next" id="pNext"></span></div>
+      <div class="meter" aria-hidden="true"><i id="pBar"></i></div>
+    </div>
+
+    <div class="top-actions">
+      <label class="select" title="Punkt startu trasy">
+        <svg class="i"><use href="#i-pin"/></svg>
+        <select id="start" aria-label="Punkt startu trasy"></select>
+        <svg class="i chev"><use href="#i-chevron"/></svg>
+      </label>
+      <button class="btn btn-icon" id="cfg" aria-label="Ustawienia: nick i Discord" title="Ustawienia">
+        <svg class="i"><use href="#i-settings"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <aside class="sidebar" aria-label="Lista bossów">
+    <div class="tools">
+      <label class="search">
+        <svg class="i"><use href="#i-search"/></svg>
+        <input id="q" type="search" placeholder="Szukaj bossa lub miasta" autocomplete="off" aria-label="Szukaj bossa lub miasta">
+        <kbd>/</kbd>
+      </label>
+      <div class="seg" id="filter" role="radiogroup" aria-label="Filtr">
+        <button role="radio" data-f="all">Wszystkie <span class="n" data-count="all"></span></button>
+        <button role="radio" data-f="todo">Do sprawdzenia <span class="n" data-count="todo"></span></button>
+        <button role="radio" data-f="done">Sprawdzone <span class="n" data-count="done"></span></button>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="sp">
+        <span class="track" aria-hidden="true"></span>
+        Pokaż bossy w nawiasach
+      </label>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="sidebar-foot">
+      <button class="btn btn-primary btn-block" id="route">
+        <svg class="i"><use href="#i-order"/></svg> Zaplanuj kolejność
+      </button>
+    </div>
+  </aside>
+
+  <main class="mapview" aria-label="Mapa">
+    <canvas id="cv" tabindex="0" aria-label="Mapa Tibii z pozycjami bossów. Strzałki przesuwają, plus i minus przybliżają, Page Up i Page Down zmieniają piętro."></canvas>
+
+    <div class="floors glass" id="floors" role="group" aria-label="Piętro"></div>
+
+    <div class="map-ctl glass">
+      <button class="btn btn-ghost btn-icon" id="zi" aria-label="Przybliż" title="Przybliż (+)"><svg class="i"><use href="#i-plus"/></svg></button>
+      <button class="btn btn-ghost btn-icon" id="zo" aria-label="Oddal" title="Oddal (−)"><svg class="i"><use href="#i-minus"/></svg></button>
+      <span class="sep"></span>
+      <button class="btn btn-ghost btn-icon" id="home" aria-label="Pokaż punkt startu" title="Pokaż punkt startu"><svg class="i"><use href="#i-locate"/></svg></button>
+    </div>
+
+    <div class="map-top">
+      <label class="switch glass chip" title="Po wybraniu bossa od razu licz drogę ze startu">
+        <input type="checkbox" id="auto">
+        <span class="track" aria-hidden="true"></span>
+        Auto-trasa
+      </label>
+      <div class="legend glass chip" aria-hidden="true">
+        <span><i class="dot todo"></i>do sprawdzenia</span>
+        <span><i class="dot done"></i>sprawdzony</span>
+        <span><i class="dot hint"></i>wskazówka</span>
+        <span><i class="line"></i>trasa</span>
+      </div>
+    </div>
+
+    <div class="busy glass chip" id="busy" hidden><span class="spinner"></span><span id="busyText">Liczę trasę…</span></div>
+
+    <section class="card glass" id="card" hidden aria-live="polite"></section>
+    <p class="map-hint" id="hint">Przeciągnij, aby przesuwać · kółko przybliża · wybierz bossa z listy albo kliknij pin</p>
+  </main>
+
+  <nav class="tabbar" aria-label="Widok">
+    <button data-view="list"><svg class="i"><use href="#i-list"/></svg>Lista</button>
+    <button data-view="map"><svg class="i"><use href="#i-map"/></svg>Mapa</button>
+  </nav>
 </div>
-<dialog id="dlg">
-  <h3 style="margin-top:0">Ustawienia</h3>
-  <label for="nick">Twój nick (kto sprawdził)</label><input id="nick" maxlength="40">
-  <label for="hook">Discord webhook URL (opcjonalnie)</label><input id="hook" placeholder="https://discord.com/api/webhooks/…">
-  <p class="st">Webhook zapisuje się tylko w tej przeglądarce. Discord: Ustawienia kanału → Integracje → Webhooki.</p>
-  <div class="row" style="justify-content:flex-end"><button id="test">Wyślij test</button><button id="exp">Kopiuj moje pozycje</button><button id="close" class="pri">Zapisz</button></div>
+
+<dialog id="dlg" class="modal">
+  <form method="dialog">
+    <header class="modal-head">
+      <h2>Ustawienia</h2>
+      <button type="button" class="btn btn-ghost btn-icon" data-close aria-label="Zamknij"><svg class="i"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="field">
+      <label for="nick">Twój nick</label>
+      <input id="nick" maxlength="40" placeholder="np. Knight Maciek" autocomplete="nickname">
+      <small>Widać go przy sprawdzeniach i w wiadomościach na Discordzie.</small>
+    </div>
+    <div class="field">
+      <label for="hook">Discord webhook (opcjonalnie)</label>
+      <input id="hook" type="url" placeholder="https://discord.com/api/webhooks/…" autocomplete="off" spellcheck="false">
+      <small>Zapisuje się tylko w tej przeglądarce. Discord: Ustawienia kanału → Integracje → Webhooki.</small>
+    </div>
+    <div class="modal-row">
+      <button type="button" class="btn btn-discord" id="test"><svg class="i"><use href="#i-send"/></svg>Wyślij test</button>
+      <button type="button" class="btn" id="exp"><svg class="i"><use href="#i-copy"/></svg>Kopiuj moje pozycje</button>
+    </div>
+    <footer class="modal-foot">
+      <button type="button" class="btn" data-close>Anuluj</button>
+      <button class="btn btn-primary" value="save" id="save">Zapisz</button>
+    </footer>
+  </form>
 </dialog>
-<div class="toast" id="toast"></div>
-<script>
-const H3=3*60*60*1000, X0=31744, Y0=30976;
-const DATA={
- "Wszędzie":["World Devourer","Dreamcourt nemesis bosses","Furyosa"],
- "Thais":["Frog Prince","Grorlam","Jessie The Wicked","General Murius","Yakhal","Rukor Zad","(Ghazbaran)","(Final Thais)"],
- "Carlin":["Robby The Reckless","Zarabustor"],
- "Venore":["Xenia","Yaga The Crown","Bane Lord","Dharlion","Mornenion"],
- "POI":["Mr. Punish","Massacre","The Imperor","The Handmaiden","The Plasmother","Countless Sorrow","Dracola"],
- "Ab'Dendriel":["Warlord Ruzard","Rotworm Queen","Evil Eye","Zevelon Duskbringer"],
- "Darashia":["White Pale","Gravelord Oshuran","Arachir the Ancient One","Captain Jones","(Zomba)","(Pale Count)","(Final Feru)"],
- "Zao":["Battlemaster Zunzu","Dreadmaw","Flamecaller Zazrak","The Voice of Ruin","Fleabringer","Grand Mother Foulscale","Hatebreeder","Cublarc the Plunderer","(The Blightfather)","(Chizzoron the Distorter)","(Zulazza the Corruptor)"],
- "Ankrahmun":["Tzumrah the Dazzler"],
- "Edron":["The Big Bad One","Shlorg","Sir Valorcrest","The Old Whopper","Mathatheb","Big Boss Trolliver","Dreadful Disruptor","(Orshaabal)","(Feroxa)"],
- "Liberty Bay":["Tyrn","The Hungerer","The Mean Musher","The Manhunter","Grandfather Tridian"],
- "Nargor":["Diblis the Fair"],
- "Goroma":["(Mokebe)","(Morgaroth)","(Ferumbras)"],
- "Port Hope":["Smuggler Baron Silvertoe","Oodok Witchmaster","Arthom the Hunter","The Welter","High Templar Cobrass","Hairman the Huge","Raxxias"],
- "Svargrond":["Ocyakao","Zushuka","Barbaria","Man in the cave","Hirintror","Percht Queen"],
- "Kazordoon":["Burster","Foreman Kneebiter","Elvira","Groam"],
- "Roshamuul":["(Omrafir)","(Gaz'haragoth)"],
- "Vengoth":["Anmothra","Irashae","Chikhaton","Phrodomo","Tenesphar"]
-};
-/* pozycje z danych społeczności tibiamaps: [x,y,piętro,typ] typ 0=spawn 1=przybliżone 2=wejście/wskazówka */
-const POS={"Frog Prince":[[32382,32129,7,1]],"Grorlam":[[32381,32063,12,0],[32423,32000,15,0],[32392,32029,11,1],[32374,32005,12,1],[32394,32019,12,1],[32412,32007,12,1],[32421,32041,12,1],[32372,32010,13,1],[32398,32015,13,1],[32414,31994,13,1],[32391,32015,14,1],[32410,32005,14,1],[32433,31995,14,1]],"General Murius":[[32418,32121,15,0]],"Rukor Zad":[[32603,32386,10,0]],"Ghazbaran":[[32227,31156,15,0],[32228,31188,12,2]],"Robby The Reckless":[[32197,31808,9,0]],"Zarabustor":[[32509,31595,14,0]],"Xenia":[[32891,31888,8,0]],"Yaga The Crown":[[32712,32011,11,0],[32710,32007,9,2]],"Mornenion":[[33087,32157,7,0]],"Mr. Punish":[[32762,32242,15,1]],"Massacre":[[32875,32266,15,1]],"The Imperor":[[32906,32217,15,1]],"The Handmaiden":[[32785,32283,15,1]],"The Plasmother":[[32836,32332,15,1]],"Countless Sorrow":[[32794,32364,15,0]],"Dracola":[[32835,32309,15,1]],"Rotworm Queen":[[33061,32370,9,0],[33238,31841,9,0],[32774,31601,12,0],[32263,32689,10,1]],"Evil Eye":[[32809,31611,14,0]],"Zevelon Duskbringer":[[32766,31578,11,0]],"White Pale":[[33130,32431,9,0],[32226,32760,10,0],[33268,31870,11,0]],"Gravelord Oshuran":[[32974,32396,12,0]],"Arachir the Ancient One":[[32965,32404,12,0]],"Captain Jones":[[33322,32183,7,0]],"Zomba":[[33135,32441,7,1]],"Pale Count":[[33001,32432,12,2],[32964,32421,14,2]],"Battlemaster Zunzu":[[33233,31239,7,0],[33205,31239,7,1],[33271,31237,7,1]],"Dreadmaw":[[33272,31165,5,1],[33286,31159,7,1],[33296,31139,7,1]],"Flamecaller Zazrak":[[33251,31152,6,0],[33177,31217,7,0]],"The Voice of Ruin":[[33284,31085,9,0],[33312,31130,9,0]],"Fleabringer":[[33248,31418,7,1],[33095,31378,8,1],[33111,31459,8,1]],"Grand Mother Foulscale":[[33311,31178,7,0]],"Cublarc the Plunderer":[[33089,31371,7,1],[33236,31420,7,1],[33325,31449,7,1]],"The Blightfather":[[33301,31153,7,0]],"Chizzoron the Distorter":[[33347,31609,4,0]],"Tzumrah the Dazzler":[[33326,32650,11,0]],"The Big Bad One":[[33171,31681,7,1]],"Shlorg":[[33169,31729,9,1]],"Sir Valorcrest":[[33263,31768,10,0]],"The Old Whopper":[[33314,31666,11,0]],"Big Boss Trolliver":[[33134,31723,10,0]],"Dreadful Disruptor":[[32035,31372,11,0]],"Tyrn":[[32439,32838,9,1],[33056,32393,14,1]],"The Hungerer":[[32163,32865,9,0]],"The Mean Musher":[[32163,32865,9,0]],"The Manhunter":[[32163,32865,9,0]],"Grandfather Tridian":[[32412,32778,11,1]],"Diblis the Fair":[[32003,32792,9,0],[32010,32798,10,0]],"Smuggler Baron Silvertoe":[[32541,32649,10,1]],"Oodok Witchmaster":[[32888,32788,7,1]],"Arthom the Hunter":[[32888,32788,7,1]],"The Welter":[[33021,32662,5,0]],"High Templar Cobrass":[[32957,32841,8,1]],"Hairman the Huge":[[32846,32509,8,0]],"Ocyakao":[[32352,31050,7,1]],"Zushuka":[[31943,31386,9,0]],"Barbaria":[[32006,31417,7,1]],"Man in the cave":[[32131,31147,3,1]],"Hirintror":[[32366,31052,8,0],[32145,31215,10,1],[32211,31276,10,1]],"Burster":[[32449,32417,10,0]],"Foreman Kneebiter":[[32550,31876,15,0]],"Elvira":[[32511,31909,11,0]],"Groam":[[32625,32026,10,1]],"Anmothra":[[32637,32311,8,0]],"Chikhaton":[[33320,31741,8,0]],"Phrodomo":[[32150,31822,8,0]]};
-const TYPE=["miejsce spawnu","przybliżone miejsce","wejście / wskazówka"];
-const $=id=>document.getElementById(id);
-const ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-let state=ls.get("checks",{}),notes=ls.get("notes",{}),custom=ls.get("custom",{}),cfg=ls.get("cfg",{nick:"",hook:""});
-const clean=n=>n.replace(/[()]/g,""), id=(c,n)=>c+"|"+n;
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fl=z=>z===7?"0":z<7?"+"+(7-z):"−"+(z-7);
-const fmt=ms=>{const m=Math.max(0,Math.ceil(ms/60000));return Math.floor(m/60)+"h "+String(m%60).padStart(2,"0")+"m"};
-const ago=ms=>{const m=Math.floor(ms/60000);return m<1?"przed chwilą":m<60?m+" min temu":Math.floor(m/60)+"h "+(m%60)+"m temu"};
-function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");setTimeout(()=>e.classList.remove("on"),2200)}
-const ALL=[];for(const [c,l] of Object.entries(DATA))for(const raw of l)ALL.push({c,raw,n:clean(raw),sp:raw.startsWith("("),id:id(c,raw)});
-const byId=Object.fromEntries(ALL.map(b=>[b.id,b]));
-function pins(b){const k=custom[b.id];if(k)return[[k.x,k.y,k.z,0]];return POS[b.n]||[]}
-const isDone=b=>{const s=state[b.id];return s&&Date.now()-s.t<H3};
 
-/* ---------- mapa ---------- */
-const cv=$("cv"),ctx=cv.getContext("2d");
-const V={path:null,msg:null,placingStart:false,z:7,cx:32360,cy:32150,s:0.45,sel:null,placing:null,route:[]};
-const imgs={};
-function img(z){if(!imgs[z]){const i=new Image();i.onload=draw;i.src="map/floor-"+String(z).padStart(2,"0")+".png";imgs[z]=i}return imgs[z]}
-function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;ctx.setTransform(d,0,0,d,0,0);draw()}
-const W=()=>cv.getBoundingClientRect().width,Hh=()=>cv.getBoundingClientRect().height;
-const sx=x=>(x-V.cx)*V.s+W()/2, sy=y=>(y-V.cy)*V.s+Hh()/2;
-const tx=x=>(x-W()/2)/V.s+V.cx, ty=y=>(y-Hh()/2)/V.s+V.cy;
-function visiblePins(z){const o=[];for(const b of ALL){const p=pins(b);p.forEach((q,i)=>{if(q[2]===z)o.push({b,q,first:i===0})})}return o}
-function draw(){
-  const w=W(),h=Hh();ctx.clearRect(0,0,w,h);ctx.fillStyle="#0a1210";ctx.fillRect(0,0,w,h);
-  const im=img(V.z);ctx.imageSmoothingEnabled=false;
-  if(im.complete&&im.naturalWidth)ctx.drawImage(im,sx(X0),sy(Y0),2560*V.s,2048*V.s);
-  // trasa
-  if(V.route.length){ctx.strokeStyle="#7fd4ff";ctx.lineWidth=2;ctx.setLineDash([6,5]);ctx.beginPath();let pen=false;
-    V.route.forEach(r=>{const q=pins(byId[r])[0];if(!q||q[2]!==V.z){pen=false;return}const X=sx(q[0]),Y=sy(q[1]);pen?ctx.lineTo(X,Y):ctx.moveTo(X,Y);pen=true});ctx.stroke();ctx.setLineDash([])}
-  if(V.path){
-    for(const sg of V.path.segs){if(sg.z!==V.z)continue;ctx.beginPath();ctx.lineJoin="round";
-      sg.pts.forEach(([x,y],i)=>{const A=sx(X0+x+.5),B=sy(Y0+y+.5);i?ctx.lineTo(A,B):ctx.moveTo(A,B)});
-      const lw=Math.max(3,V.s*1.4);ctx.lineWidth=lw+2.5;ctx.strokeStyle="#000c";ctx.stroke();ctx.lineWidth=lw;ctx.strokeStyle="#ff4fd8";ctx.stroke()}
-    V.path.segs.forEach((sg,i)=>{if(sg.z!==V.z)return;const nx=V.path.segs[i+1],pv=V.path.segs[i-1];
-      for(const [o,q,dir] of [[nx,sg.pts[sg.pts.length-1],nx&&nx.z],[pv,sg.pts[0],pv&&pv.z]]){if(!o)continue;
-        const A=sx(X0+q[0]+.5),B=sy(Y0+q[1]+.5);ctx.beginPath();ctx.arc(A,B,9,0,7);ctx.fillStyle="#ffffff";ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="#ff4fd8";ctx.stroke();
-        ctx.fillStyle="#222";ctx.font="bold 12px Georgia";ctx.textAlign="center";ctx.fillText(dir>V.z?"↓":"↑",A,B+4);ctx.textAlign="left"}})}
-  const sp=V.path?V.path.start:startPt();
-  if(sp&&sp.z===V.z){const A=sx(sp.x),B=sy(sp.y);ctx.beginPath();ctx.arc(A,B,8,0,7);ctx.fillStyle="#3ddc84";ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="#062";ctx.stroke();ctx.fillStyle="#042";ctx.font="bold 11px Georgia";ctx.textAlign="center";ctx.fillText("S",A,B+4);ctx.textAlign="left"}
-  const list=visiblePins(V.z);
-  for(const {b,q,first} of list){
-    const X=sx(q[0]),Y=sy(q[1]);if(X<-20||Y<-20||X>w+20||Y>h+20)continue;
-    const sel=V.sel===b.id,done=isDone(b);
-    ctx.beginPath();ctx.arc(X,Y,sel?9:q[3]===0?6:4.5,0,7);
-    ctx.fillStyle=q[3]===2?"transparent":done?"#4f8f6f":"#e0a526";if(q[3]!==2)ctx.fill();
-    ctx.lineWidth=sel?3:2;ctx.strokeStyle=sel?"#7fd4ff":q[3]===2?"#8fa59d":"#10100a";ctx.stroke();
-    if(sel){ctx.beginPath();ctx.arc(X,Y,16+(Date.now()%1200)/80,0,7);ctx.strokeStyle="rgba(127,212,255,.5)";ctx.lineWidth=2;ctx.stroke()}
-    if((sel||V.s>=1.1||(V.s>=.6&&first))&&q[3]!==2){const t=b.n;ctx.font="12px Georgia";const tw=ctx.measureText(t).width;
-      ctx.fillStyle="#000b";ctx.fillRect(X+9,Y-8,tw+8,16);ctx.fillStyle="#fff";ctx.fillText(t,X+13,Y+4)}
-  }
-  V.route.forEach((r,i)=>{const q=pins(byId[r])[0];if(!q||q[2]!==V.z)return;const X=sx(q[0]),Y=sy(q[1]);
-    ctx.beginPath();ctx.arc(X-10,Y-10,9,0,7);ctx.fillStyle="#7fd4ff";ctx.fill();ctx.fillStyle="#102";ctx.font="bold 11px Georgia";ctx.textAlign="center";ctx.fillText(i+1,X-10,Y-6);ctx.textAlign="left"});
-  if(V.sel)requestAnimationFrame(()=>{if(V.sel)setTimeout(draw,80)});
-}
-function floors(){
-  const has={};for(const b of ALL)for(const q of pins(b))has[q[2]]=(has[q[2]]||0)+1;
-  let h="";for(let z=3;z<=15;z++)h+=`<button class="${z===V.z?"on":""} ${has[z]?"has":""}" onclick="setFloor(${z})" title="Piętro ${fl(z)}${has[z]?" · "+has[z]+" pozycji":""}">${fl(z)}</button>`;
-  $("floors").innerHTML=h;
-}
-function setFloor(z){V.z=z;floors();draw()}
-function fly(x,y,z,s){
-  if(z!==V.z){V.z=z;floors()}
-  const x0=V.cx,y0=V.cy,s0=V.s,s1=s||Math.max(V.s,1.6),t0=performance.now();
-  (function step(t){const k=Math.min(1,(t-t0)/350),e=1-Math.pow(1-k,3);V.cx=x0+(x-x0)*e;V.cy=y0+(y-y0)*e;V.s=s0+(s1-s0)*e;draw();if(k<1)requestAnimationFrame(step)})(t0);
-}
-function select(bid,go=true){
-  V.sel=bid;const b=byId[bid],p=pins(b);
-  if(go&&p.length){const q=p[0];fly(q[0],q[1],q[2])}
-  if(go)document.querySelector(`[data-id="${CSS.escape(bid)}"]`)?.scrollIntoView({block:"nearest",behavior:"smooth"});
-  V.msg=null;renderList();info();draw();
-  if($("auto").checked&&startPt()&&pins(b).length)guide(bid);
-}
-function info(){
-  const el=$("info");
-  if(V.placing){el.innerHTML=`Kliknij na mapie miejsce, gdzie jest <b>${esc(byId[V.placing].n)}</b> (piętro: ${fl(V.z)}). <button onclick="cancelPlace()">Anuluj</button>`;return}
-  if(V.placingStart){el.innerHTML=`Kliknij na mapie swój punkt startu (piętro: ${fl(V.z)}). <button onclick="cancelPlace()">Anuluj</button>`;return}
-  if(V.msg){el.innerHTML=V.msg;return}
-  if(!V.sel){el.textContent="Wybierz bossa z listy albo kliknij pin na mapie. Wybierz też punkt startu, a trasa wyznaczy się sama.";return}
-  const b=byId[V.sel],p=pins(b);
-  const pts=p.map(q=>`<button onclick="fly(${q[0]},${q[1]},${q[2]},2.2)">${fl(q[2])} · ${TYPE[q[3]]}</button>`).join(" ");
-  el.innerHTML=`<b>${esc(b.n)}</b> <span class="tag">${esc(b.c)}</span><div class="loc ${p.length?"":"no"}">${p.length?"Pozycje (kliknij, aby przejść): ":"Brak współrzędnych, ustaw pin ręcznie."}</div><div class="row">${pts}</div>
-  <div class="row"><button class="pri" data-id="${esc(b.id)}" onclick="checkId(this.dataset.id)">Sprawdzone</button>${p.length?`<button data-id="${esc(b.id)}" onclick="guide(this.dataset.id)">Wyznacz trasę</button>`:""}<button data-id="${esc(b.id)}" onclick="place(this.dataset.id)">Ustaw pozycję</button>${custom[b.id]?`<button data-id="${esc(b.id)}" onclick="resetPos(this.dataset.id)">Przywróć domyślną</button>`:""}</div>`;
-}
-function checkId(bid){const b=byId[bid];check(b.c,b.raw)}
-function place(bid){V.placing=bid;cv.classList.add("place");info()}
-function cancelPlace(){V.placing=null;V.placingStart=false;cv.classList.remove("place");info()}
-function resetPos(bid){delete custom[bid];ls.set("custom",custom);floors();renderList();info();draw()}
-// interakcje
-let drag=null;
-cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,cx:V.cx,cy:V.cy,moved:false}});
-cv.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;V.cx=drag.cx-dx/V.s;V.cy=drag.cy-dy/V.s;draw()});
-cv.addEventListener("pointerup",e=>{const d=drag;drag=null;if(!d||d.moved)return;
-  const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
-  if(V.placingStart){ls.set("cstart",{x:Math.round(tx(px)),y:Math.round(ty(py)),z:V.z,name:"Własny punkt"});cancelPlace();draw();toast("Start ustawiony");if(V.sel&&$("auto").checked)guide(V.sel);return}
-  if(V.placing){custom[V.placing]={x:Math.round(tx(px)),y:Math.round(ty(py)),z:V.z};ls.set("custom",custom);const bid=V.placing;cancelPlace();floors();select(bid,false);toast("Pozycja zapisana");return}
-  let best=null,bd=14;for(const {b,q} of visiblePins(V.z)){const dd=Math.hypot(sx(q[0])-px,sy(q[1])-py);if(dd<bd){bd=dd;best=b}}
-  if(best)select(best.id,false)});
-cv.addEventListener("wheel",e=>{e.preventDefault();const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,wx=tx(px),wy=ty(py);
-  V.s=Math.min(10,Math.max(.15,V.s*(e.deltaY<0?1.2:1/1.2)));V.cx=wx-(px-W()/2)/V.s;V.cy=wy-(py-Hh()/2)/V.s;draw()},{passive:false});
-$("zi").onclick=()=>{V.s=Math.min(10,V.s*1.4);draw()};$("zo").onclick=()=>{V.s=Math.max(.15,V.s/1.4);draw()};
-addEventListener("resize",size);
+<dialog id="noteDlg" class="modal">
+  <form method="dialog">
+    <header class="modal-head">
+      <h2>Notatka · <span id="noteName"></span></h2>
+      <button type="button" class="btn btn-ghost btn-icon" data-close aria-label="Zamknij"><svg class="i"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="field">
+      <label for="noteText">Np. trasa, hotkey, kto ma klucz</label>
+      <textarea id="noteText" rows="5" maxlength="1000"></textarea>
+    </div>
+    <footer class="modal-foot">
+      <button class="btn btn-danger-ghost" value="delete" id="noteDel">Usuń</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>Anuluj</button>
+      <button class="btn btn-primary" value="save">Zapisz</button>
+    </footer>
+  </form>
+</dialog>
 
-/* ---------- trasa ---------- */
-function planRoute(){
-  const cand=ALL.filter(b=>visible(b)&&!isDone(b)&&pins(b).length&&pins(b)[0][3]!==2);
-  if(!cand.length){toast("Brak bossów z pozycją do zaplanowania");return}
-  let cur=V.sel&&cand.find(b=>b.id===V.sel)||cand[0],left=cand.filter(b=>b!==cur),order=[cur];
-  const dist=(a,b)=>{const p=pins(a)[0],q=pins(b)[0];return Math.hypot(p[0]-q[0],p[1]-q[1])+(p[2]!==q[2]?60:0)};
-  while(left.length){left.sort((a,b)=>dist(cur,a)-dist(cur,b));cur=left.shift();order.push(cur)}
-  V.route=order.map(b=>b.id);V.path=null;V.msg=null;const p=pins(order[0])[0];fly(p[0],p[1],p[2],.8);
-  $("info").innerHTML=`<b>Kolejność (${order.length} bossów)</b><div class="st">Kliknij „Dojście”, aby wyznaczyć drogę do bossa z poprzedniego punktu (pierwszy: ze startu).</div><div class="row">${order.map((b,i)=>`<button data-id="${esc(b.id)}" data-from="${i?esc(order[i-1].id):""}" onclick="guide(this.dataset.id,this.dataset.from||null)">${i+1}. ${esc(b.n)} (${fl(pins(b)[0][2])})</button>`).join("")}</div><div class="row"><button onclick="V.route=[];info();draw()">Wyczyść kolejność</button></div>`;
-  draw();
-}
-$("route").onclick=planRoute;
-
-
-/* ---------- wyznaczanie drogi (A* po mapie przejścia, ze schodami między piętrami) ---------- */
-const GW=2560,GH=2048,FL0=3,FL1=15,GWH=GW*GH;
-const STARTS=[["Thais",32369,32241,7],["Carlin",32360,31782,7],["Ab'Dendriel",32732,31634,7],["Venore",32957,32076,7],["Port Hope",32595,32746,7],["Liberty Bay",32317,32826,7],["Ankrahmun",33194,32853,7],["Darashia",33213,32454,7],["Edron",33191,31818,7],["Svargrond",32213,31133,7],["Kazordoon",32649,31925,11],["Własny punkt (kliknij na mapie)",0,0,0]];
-const walk={},adj=new Map();let assetsP=null;
-function startPt(){const i=+$("start").value;if(i===STARTS.length-1)return ls.get("cstart",null);const s=STARTS[i];return{x:s[1],y:s[2],z:s[3],name:s[0]}}
-function loadWalk(z){return new Promise((res,rej)=>{if(walk[z])return res();const im=new Image();im.onload=()=>{const c=document.createElement("canvas");c.width=GW;c.height=GH;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0);const d=g.getImageData(0,0,GW,GH).data,w=new Uint8Array(GW*GH);for(let i=0,j=0;j<w.length;i+=4,j++)w[j]=d[i]>127?1:0;walk[z]=w;res()};im.onerror=rej;im.src="map/walk-"+String(z).padStart(2,"0")+".png"})}
-function loadAssets(){
-  if(assetsP)return assetsP;
-  const add=(a,b)=>{const l=adj.get(a);l?l.push(b):adj.set(a,[b])};
-  assetsP=Promise.all([fetch("map/links.json").then(r=>r.json()).then(L=>{for(const [z,x,y,x2,y2] of L){const a=z*GWH+y*GW+x,b=(z+1)*GWH+y2*GW+x2;add(a,b);add(b,a)}}),
-    ...Array.from({length:FL1-FL0+1},(_,i)=>loadWalk(FL0+i))]);
-  assetsP.catch(()=>{assetsP=null});return assetsP}
-function snap(z,x,y,r=14){const w=walk[z];if(!w)return null;if(w[y*GW+x])return[x,y];let best=null,bd=1e9;
-  for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=GW||Y>=GH||!w[Y*GW+X])continue;const d=dx*dx+dy*dy;if(d<bd){bd=d;best=[X,Y]}}return best}
-function findPath(s,g,margin,partial){
-  const x0=Math.max(0,Math.min(s.x,g.x)-margin),x1=Math.min(GW-1,Math.max(s.x,g.x)+margin),y0=Math.max(0,Math.min(s.y,g.y)-margin),y1=Math.min(GH-1,Math.max(s.y,g.y)+margin);
-  const WW=x1-x0+1,N=WW*(y1-y0+1),G={},P={};
-  const ga=z=>G[z]||(P[z]=new Int32Array(N).fill(-1),G[z]=new Float32Array(N).fill(Infinity));
-  const sid=s.z*N+(s.y-y0)*WW+(s.x-x0),gid=g.z*N+(g.y-y0)*WW+(g.x-x0);
-  const h=(x,y)=>{const dx=Math.abs(x-g.x),dy=Math.abs(y-g.y);return 1.15*(dx+dy-.5858*Math.min(dx,dy))};
-  let cap=1<<16,hf=new Float64Array(cap),hi=new Int32Array(cap),hn=0;
-  const push=(f,i)=>{if(hn===cap){cap*=2;const a=new Float64Array(cap);a.set(hf);hf=a;const b=new Int32Array(cap);b.set(hi);hi=b}let k=hn++;while(k>0){const p=(k-1)>>1;if(hf[p]<=f)break;hf[k]=hf[p];hi[k]=hi[p];k=p}hf[k]=f;hi[k]=i};
-  const pop=()=>{const r=hi[0];hn--;if(hn>0){const f=hf[hn],i=hi[hn];let k=0;for(;;){let c=2*k+1;if(c>=hn)break;if(c+1<hn&&hf[c+1]<hf[c])c++;if(hf[c]>=f)break;hf[k]=hf[c];hi[k]=hi[c];k=c}hf[k]=f;hi[k]=i}return r};
-  ga(s.z)[sid-s.z*N]=0;push(h(s.x,s.y),sid);
-  const D=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[1,-1,1.414],[-1,1,1.414],[-1,-1,1.414]];
-  let pops=0,found=false,bestM=1e18,bestId=-1;
-  while(hn){
-    const id=pop(),z=(id/N)|0,loc=id-z*N;if(id===gid){found=true;break}if(++pops>4e6)break;
-    if(partial){const bx=x0+loc%WW,by=y0+((loc/WW)|0),m=h(bx,by)+90*Math.abs(z-g.z);if(m<bestM){bestM=m;bestId=id}}
-    const gz=G[z],gv=gz[loc],ax=x0+loc%WW,ay=y0+((loc/WW)|0),w=walk[z],pz=P[z];
-    for(const [dx,dy,c] of D){const X=ax+dx,Y=ay+dy;if(X<x0||X>x1||Y<y0||Y>y1||!w[Y*GW+X])continue;
-      const nl=(Y-y0)*WW+(X-x0),ng=gv+c;if(ng<gz[nl]){gz[nl]=ng;pz[nl]=id;push(ng+h(X,Y),z*N+nl)}}
-    const ln=adj.get(z*GWH+ay*GW+ax);
-    if(ln)for(const k of ln){const z2=(k/GWH)|0,r=k-z2*GWH,Y=(r/GW)|0,X=r%GW;if(X<x0||X>x1||Y<y0||Y>y1)continue;
-      const g2=ga(z2),nl=(Y-y0)*WW+(X-x0),ng=gv+3;if(ng<g2[nl]){g2[nl]=ng;P[z2][nl]=id;push(ng+h(X,Y),z2*N+nl)}}
-  }
-  if(!found&&!(partial&&bestId>=0))return null;
-  const endId=found?gid:bestId,nodes=[];for(let id=endId;id!==-1;){const z=(id/N)|0,loc=id-z*N;nodes.push([z,x0+loc%WW,y0+((loc/WW)|0)]);id=P[z][loc]}
-  nodes.reverse();const segs=[];
-  for(const [z,x,y] of nodes){const L=segs[segs.length-1];L&&L.z===z?L.pts.push([x,y]):segs.push({z,pts:[[x,y]]})}
-  const last=nodes[nodes.length-1];
-  return{segs,steps:nodes.length-1,partial:!found,left:Math.round(Math.hypot(last[1]-g.x,last[2]-g.y)),lastZ:last[0]}
-}
-function fit(sg){let a=1e9,b=1e9,c=-1,d=-1;for(const [x,y] of sg.pts){a=Math.min(a,x);c=Math.max(c,x);b=Math.min(b,y);d=Math.max(d,y)}
-  V.z=sg.z;V.cx=X0+(a+c)/2;V.cy=Y0+(b+d)/2;V.s=Math.min(6,Math.max(.3,Math.min(W()/(c-a+60),Hh()/(d-b+60))));floors();draw()}
-function showLeg(i){if(V.path&&V.path.segs[i])fit(V.path.segs[i])}
-let guideTok=0;
-async function guide(bid,fromId){
-  const tok=++guideTok,b=byId[bid],p=pins(b)[0];if(!p){toast("Ten boss nie ma pozycji na mapie");return}
-  let st;if(fromId){const q=pins(byId[fromId])[0];st=q&&{x:q[0],y:q[1],z:q[2],name:byId[fromId].n}}else st=startPt();
-  if(!st){V.msg="Najpierw wybierz punkt startu (lista u góry) albo kliknij start na mapie.";info();return}
-  if(p[2]<FL0||st.z<FL0){V.msg="Ta trasa wychodzi poza obsługiwane piętra.";info();return}
-  V.msg=`Szukam drogi do <b>${esc(b.n)}</b>… (pierwsze liczenie wczytuje mapy przejścia)`;info();
-  try{await loadAssets()}catch{V.msg="Nie udało się wczytać danych trasy. Otwórz stronę przez GitHub Pages lub lokalny serwer (nie przez plik file://).";info();return}
-  await new Promise(r=>setTimeout(r,30));if(tok!==guideTok)return;
-  const sp=snap(st.z,st.x-X0,st.y-Y0),gp=snap(p[2],p[0]-X0,p[1]-Y0);
-  if(!sp||!gp){V.msg="Punkt startu lub bossa leży poza przejezdnym terenem. Ustaw start gdzie indziej.";info();return}
-  const S={z:st.z,x:sp[0],y:sp[1]},T={z:p[2],x:gp[0],y:gp[1]};
-  const r=findPath(S,T,250,false)||findPath(S,T,900,true);
-  if(tok!==guideTok)return;
-  if(!r){V.path=null;V.msg=`Nie znalazłem drogi do <b>${esc(b.n)}</b> z tego startu (np. inna wyspa, prom albo przejście, którego nie ma w danych). Wybierz start bliżej bossa.`;info();draw();return}
-  V.path={segs:r.segs,start:{x:X0+S.x,y:Y0+S.y,z:S.z},boss:bid};
-  const zs=r.segs.map(s=>fl(s.z)).join(" → ");
-  const head=r.partial?`<b>Dojście częściowe do ${esc(b.n)}</b> z ${esc(st.name||"startu")}: prowadzi tak daleko, jak pozwalają dane mapy (piętro ${fl(r.lastZ)}, jeszcze ok. ${r.left} kratek od bossa; dalej brak danych o przejściu, np. dziura, lina, teleport lub quest). ${r.steps} kroków (${zs}).`:`<b>Trasa do ${esc(b.n)}</b> z ${esc(st.name||"startu")}: ok. ${r.steps} kroków, ${r.segs.length-1} zmian pięter (${zs}).`;
-  V.msg=`${head}
-   <div class="row" style="margin-top:6px">${r.segs.map((s,i)=>`<button onclick="showLeg(${i})">${i+1}. piętro ${fl(s.z)} · ${s.pts.length-1} kr.</button>`).join("")}</div>
-   <div class="st" style="margin-top:4px">Trasa nie uwzględnia wymagań (lina, łopata, questy, zamknięte drzwi), więc traktuj ją jako podpowiedź.</div>`;
-  info();fit(r.segs[0]);
-}
-
-/* ---------- lista ---------- */
-const wiki=n=>"https://tibia.fandom.com/wiki/Special:Search?go=Go&query="+encodeURIComponent(n);
-function visible(b){const q=$("q").value.trim().toLowerCase(),f=$("f").value;
-  if(b.sp&&!$("sp").checked)return false;if(q&&!b.n.toLowerCase().includes(q)&&!b.c.toLowerCase().includes(q))return false;
-  const d=isDone(b);return !(f==="todo"&&d)&&!(f==="done"&&!d)}
-function renderList(){
-  const now=Date.now();let html="";
-  for(const c of Object.keys(DATA)){
-    let items="",cnt=0,todo=0;
-    for(const b of ALL.filter(x=>x.c===c)){
-      if(!visible(b))continue;const s=state[b.id],done=isDone(b);cnt++;if(!done)todo++;
-      const st=done?`<b>Sprawdzony</b> przez ${esc(s.by)}, ${ago(now-s.t)}. Znowu za ${fmt(H3-(now-s.t))}`:s?`<b>Do sprawdzenia</b> (ostatnio ${esc(s.by)}, ${ago(now-s.t)})`:`<b>Do sprawdzenia</b>`;
-      const p=pins(b),fls=[...new Set(p.map(q=>q[2]))].map(fl).join(", ");
-      const loc=p.length?`Na mapie: piętro ${fls}${p.length>1?" · "+p.length+" pozycji":""}${custom[b.id]?" (twoja)":""}`:"Brak pozycji – ustaw ją na mapie";
-      items+=`<div class="boss ${done?"done":""} ${b.sp?"sp":""} ${V.sel===b.id?"sel":""}" data-id="${esc(b.id)}" onclick="select(this.dataset.id)">
-        <div class="n">${esc(b.n)}${b.sp?' <span class="tag">(w nawiasie)</span>':""}</div><div class="st">${st}</div><div class="loc ${p.length?"":"no"}">${loc}</div>
-        ${notes[b.id]?`<div class="note">${esc(notes[b.id])}</div>`:""}
-        <div class="row" onclick="event.stopPropagation()"><button class="pri" data-c="${esc(b.c)}" data-r="${esc(b.raw)}" onclick="check(this.dataset.c,this.dataset.r)">Sprawdzone</button>${s?`<button data-c="${esc(b.c)}" data-r="${esc(b.raw)}" onclick="undo(this.dataset.c,this.dataset.r)">Cofnij</button>`:""}<button data-id="${esc(b.id)}" onclick="note(this.dataset.id)">Notatka</button><a class="lnk" href="${wiki(b.n)}" target="_blank" rel="noopener">Wiki</a></div></div>`;
-    }
-    if(cnt)html+=`<section><h2>${esc(c)} <small>${todo}/${cnt} do sprawdzenia</small></h2>${items}</section>`;
-  }
-  $("list").innerHTML=html||'<p class="st">Brak wyników. Zmień wyszukiwanie lub filtr.</p>';
-}
-function note(bid){const v=prompt("Notatka do "+byId[bid].n+" (np. trasa, hotkey):",notes[bid]||"");if(v===null)return;v.trim()?notes[bid]=v.trim():delete notes[bid];ls.set("notes",notes);renderList()}
-async function discord(text){if(!cfg.hook)return;try{const r=await fetch(cfg.hook,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({content:text,username:"Nemesis Tracker"})});if(!r.ok)toast("Discord: błąd "+r.status)}catch{toast("Discord: nie udało się wysłać")}}
-function check(c,raw){const b=byId[id(c,raw)],who=cfg.nick||"ktoś";state[b.id]={t:Date.now(),by:who};ls.set("checks",state);renderList();info();draw();
-  discord(`✅ **${who}** sprawdził **${b.n}** (${c}). Następne sprawdzenie za 3h.`)}
-function undo(c,raw){delete state[id(c,raw)];ls.set("checks",state);renderList();info();draw()}
-$("q").oninput=$("f").onchange=$("sp").onchange=renderList;
-$("cfg").onclick=()=>{$("nick").value=cfg.nick;$("hook").value=cfg.hook;$("dlg").showModal()};
-$("close").onclick=()=>{cfg={nick:$("nick").value.trim(),hook:$("hook").value.trim()};ls.set("cfg",cfg);$("dlg").close();toast("Zapisano")};
-$("test").onclick=()=>{cfg={nick:$("nick").value.trim(),hook:$("hook").value.trim()};discord("🔔 Test połączenia z Nemesis Tracker");toast("Wysłano test")};
-$("exp").onclick=()=>{navigator.clipboard?.writeText(JSON.stringify(custom,null,1)).then(()=>toast("Skopiowano"),()=>toast("Nie udało się skopiować"))};
-$("start").innerHTML=STARTS.map((s,i)=>`<option value="${i}">Start: ${esc(s[0])}</option>`).join("");$("start").value=ls.get("startIdx",0);
-$("start").onchange=()=>{ls.set("startIdx",+$("start").value);V.path=null;V.msg=null;if(+$("start").value===STARTS.length-1&&!ls.get("cstart",null)){V.placingStart=true;cv.classList.add("place");info();return}
-  const s=startPt();if(s)fly(s.x,s.y,s.z,1.2);if(V.sel&&$("auto").checked)guide(V.sel);else{info();draw()}};
-floors();size();renderList();setInterval(()=>{renderList();draw()},30000);
-</script>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 </body>
 </html>

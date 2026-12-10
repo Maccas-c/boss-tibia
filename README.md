@@ -3,7 +3,20 @@
 Lista bossów nemesis w Tibii z podziałem na miasta. Przy każdym bossie klikasz **Sprawdzone** – boss dostaje 3-godzinny licznik, a po jego upływie wraca na listę „do sprawdzenia”. Przy każdym sprawdzeniu aplikacja może wysłać wiadomość na kanał Discorda przez webhook.
 
 ## Uruchomienie lokalnie
-Otwórz `index.html` w przeglądarce. Nie ma żadnych zależności.
+Bez instalowania czegokolwiek: `python3 -m http.server` w katalogu repo i wejdź na `http://localhost:8000`.
+Samo otwarcie `index.html` z dysku też działa (lista, liczniki, mapa), ale bez automatycznej trasy.
+
+## Struktura
+- `index.html`: układ strony i ikony (SVG).
+- `css/app.css`: wygląd (ciemny motyw, układ desktop / telefon).
+- `js/data.js`: bossy, miasta, pozycje na mapie i punkty startowe. Tu dopisujesz nowych bossów.
+- `js/app.js`: lista, liczniki, mapa, Discord.
+- `js/route-worker.js`: liczenie trasy (A*) w tle, w Web Workerze, żeby strona się nie zawieszała.
+
+## Skróty
+- `/`: szukaj, `Esc`: zamknij kartę bossa.
+- Na mapie (po kliknięciu w nią): strzałki przesuwają, `+` / `−` przybliżają, `PageUp` / `PageDown` zmieniają piętro.
+- Na telefonie: dwa palce przybliżają mapę, a dolny pasek przełącza Lista / Mapa.
 
 ## Hosting na GitHub Pages
 1. Utwórz repozytorium na GitHubie (np. `tibia-nemesis`) i wrzuć do niego te pliki:
@@ -18,15 +31,15 @@ Otwórz `index.html` w przeglądarce. Nie ma żadnych zależności.
 
 ## Discord
 1. Kanał na serwerze → **Ustawienia kanału → Integracje → Webhooki → Nowy webhook → Kopiuj URL**.
-2. W aplikacji kliknij **Discord / nick**, wklej URL i wpisz nick.
+2. W aplikacji kliknij ikonę ustawień (prawy górny róg), wklej URL i wpisz nick.
 3. Kliknięcie **Sprawdzone** wyśle na kanał: „✅ Nick sprawdził Boss (Miasto)”.
 
 ## Interaktywna mapa
 - Kliknij bossa na liście, a mapa przeleci do jego pozycji i przełączy odpowiednie piętro (0 = parter, − = podziemia).
 - Piny są amber (do sprawdzenia) lub zielone (sprawdzone). Kliknij pin, aby wybrać bossa.
-- **Zaplanuj trasę** układa kolejność bossów do sprawdzenia (najbliższy sąsiad) i rysuje ją na mapie.
+- **Zaplanuj kolejność** układa kolejność bossów do sprawdzenia (najbliższy sąsiad) i rysuje ją na mapie.
 - Dla bossów bez współrzędnych użyj **Ustaw pozycję na mapie**. Własne pozycje zapisują się w przeglądarce, a **Kopiuj moje pozycje** (w ustawieniach) eksportuje je do JSON.
-- Mapy pięter i współrzędne pochodzą z projektu [tibia-map-data](https://github.com/tibiamaps/tibia-map-data) (TibiaMaps). Dane są w `map/` i w obiekcie `POS` w `index.html`.
+- Mapy pięter i współrzędne pochodzą z projektu [tibia-map-data](https://github.com/tibiamaps/tibia-map-data) (TibiaMaps). Dane są w `map/` i w obiekcie `POS` w `js/data.js`.
 
 ## Automatyczna trasa
 - Wybierz **Start** (miasto albo własny punkt kliknięty na mapie). Po wybraniu bossa różowa linia pokaże drogę ze startu do niego, razem ze zmianami pięter (strzałki ↑ ↓).
